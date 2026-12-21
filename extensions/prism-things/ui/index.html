@@ -16,7 +16,7 @@
     --prism-border: rgba(13, 13, 13, 0.1);
     --prism-border-faint: rgba(13, 13, 13, 0.05);
     --prism-accent: #18181b;
-    --prism-accent-text: #ffffff;
+    --prism-on-accent: #ffffff;
     --prism-theme: #3b82f6;
     --prism-theme-hover: #2563eb;
     --prism-theme-soft: rgba(59, 130, 246, 0.12);
@@ -30,6 +30,7 @@
     --card-shadow: 0 14px 36px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06);
   }
   [data-theme="dark"] {
+    --prism-on-accent: #0d0d0d;
     --amber-bg: rgba(245, 158, 11, 0.2);
     --amber-fg: #fbbf24;
     --danger-bg: rgba(239, 68, 68, 0.22);
@@ -72,7 +73,7 @@
   .topbar-left {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 4px;
     min-width: 0;
   }
   .sync-pill {
@@ -403,7 +404,7 @@
     border: none;
     border-radius: 999px;
     background: var(--prism-accent);
-    color: var(--prism-accent-text);
+    color: var(--prism-on-accent);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -525,7 +526,7 @@
     justify-content: flex-end;
   }
   .chip-btn {
-    height: 24px;
+    height: 26px;
     padding: 0 8px;
     border: none;
     border-radius: 6px;
@@ -533,21 +534,17 @@
     color: var(--prism-dim);
     font-size: 12px;
     font-weight: 500;
+    line-height: 1;
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-variant-numeric: tabular-nums;
     transition: background 120ms ease, color 120ms ease;
   }
   .chip-btn:hover { background: var(--prism-panel2); color: var(--prism-text); }
   .chip-btn.active { background: var(--prism-theme-soft); color: var(--prism-theme-text); }
-  .meta-input {
-    height: 24px;
-    padding: 0 6px;
-    border: 1px solid var(--prism-border);
-    border-radius: 6px;
-    background: var(--prism-surface);
-    color: var(--prism-text);
-    font-size: 11.5px;
-    outline: none;
-  }
   .meta-select {
     height: 24px;
     padding: 0 8px;
@@ -559,6 +556,137 @@
     outline: none;
     cursor: pointer;
   }
+
+  /* 定制极简浮层选择器（替代丑陋的原生 date/time/select 弹窗） */
+  .picker-pop {
+    position: absolute;
+    right: 20px;
+    bottom: 92px;
+    width: 248px;
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--prism-panel);
+    border: 1px solid var(--prism-border);
+    box-shadow: var(--card-shadow);
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .cal-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2px;
+  }
+  .cal-month-label {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--prism-text);
+    font-variant-numeric: tabular-nums;
+  }
+  .cal-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    text-align: center;
+    font-size: 11px;
+    color: var(--prism-dim);
+    padding-bottom: 2px;
+  }
+  .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+  }
+  .cal-day {
+    height: 28px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--prism-text);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 100ms ease, color 100ms ease;
+  }
+  .cal-day:hover { background: var(--prism-surface); }
+  .cal-day.muted { color: var(--prism-dim); opacity: 0.42; }
+  .cal-day.today { box-shadow: inset 0 0 0 1px var(--prism-border); font-weight: 600; }
+  .cal-day.selected { background: var(--prism-accent); color: var(--prism-on-accent); font-weight: 500; }
+  .cal-day.selected:hover { opacity: 0.92; }
+  .picker-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 6px;
+    border-top: 1px solid var(--prism-border-faint, var(--prism-border));
+  }
+
+  .time-presets {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+  }
+  .time-cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    border-top: 1px solid var(--prism-border-faint, var(--prism-border));
+    padding-top: 8px;
+  }
+  .time-col-head {
+    font-size: 11px;
+    color: var(--prism-dim);
+    text-align: center;
+    margin-bottom: 4px;
+  }
+  .time-scroll {
+    height: 148px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-right: 2px;
+  }
+  .time-scroll::-webkit-scrollbar { width: 4px; }
+  .time-scroll::-webkit-scrollbar-thumb { background: var(--prism-border); border-radius: 999px; }
+  .time-opt {
+    height: 26px;
+    flex-shrink: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--prism-text);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .time-opt:hover { background: var(--prism-surface); }
+  .time-opt.selected { background: var(--prism-accent); color: var(--prism-on-accent); font-weight: 500; }
+
+  .list-menu-item {
+    height: 30px;
+    padding: 0 8px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--prism-text);
+    font-size: 12.5px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    text-align: left;
+    width: 100%;
+  }
+  .list-menu-item:hover { background: var(--prism-surface); }
+  .list-menu-item.selected { background: var(--prism-theme-soft); color: var(--prism-theme-text); font-weight: 500; }
 
   .composer-foot {
     display: flex;
@@ -572,9 +700,13 @@
     border: none;
     border-radius: 7px;
     background: var(--prism-accent);
-    color: var(--prism-accent-text);
+    color: var(--prism-on-accent);
     font-size: 12.5px;
     font-weight: 500;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
   }
   .btn-primary:disabled { opacity: 0.35; cursor: default; }
@@ -586,9 +718,31 @@
     background: transparent;
     color: var(--prism-dim);
     font-size: 12px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
   }
   .btn-ghost:hover { background: var(--prism-surface); color: var(--prism-text); }
+  .btn-soft {
+    height: 28px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 7px;
+    background: var(--prism-surface);
+    color: var(--prism-dim);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease;
+  }
+  .btn-soft:hover { background: var(--prism-panel2); color: var(--prism-text); }
 
   /* 新建清单轻量弹层 */
   .list-popover {
@@ -738,7 +892,7 @@
           <button type="button" class="chip-btn" data-date-preset="today">今天</button>
           <button type="button" class="chip-btn" data-date-preset="tomorrow">明天</button>
           <button type="button" class="chip-btn" data-date-preset="week">本周</button>
-          <input type="date" class="meta-input" id="fDate" />
+          <button type="button" class="chip-btn" id="btnPickDate" title="选择日期">···</button>
         </div>
       </div>
       <div class="meta-row">
@@ -747,8 +901,7 @@
           提醒
         </span>
         <div class="meta-controls">
-          <input type="time" class="meta-input" id="fTime" />
-          <button type="button" class="chip-btn" id="btnClearTime">无</button>
+          <button type="button" class="chip-btn" id="btnPickTime">无</button>
         </div>
       </div>
       <div class="meta-row" id="timeBlockRow">
@@ -769,7 +922,7 @@
           清单
         </span>
         <div class="meta-controls">
-          <select class="meta-select" id="fList"></select>
+          <button type="button" class="chip-btn" id="btnPickList"></button>
         </div>
       </div>
       <div class="meta-row">
@@ -811,7 +964,7 @@
         <button type="button" class="icon-btn" id="btnDelete" title="删除">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 6h18M8 6V4h8v2m-7 4v7m6-7v7M5 6l1 14h12l1-14"/></svg>
         </button>
-        <button type="button" class="chip-btn" id="btnAskCopilot" title="立即在 Prism 对话中推进此待办" style="display:none">让 Prism 协助</button>
+        <button type="button" class="btn-soft" id="btnAskCopilot" title="立即在 Prism 对话中推进此待办" style="display:none">让 Prism 协助</button>
       </div>
       <div style="display:flex;gap:6px;align-items:center">
         <button type="button" class="btn-ghost" id="btnCancel">取消</button>
@@ -819,6 +972,10 @@
       </div>
     </div>
   </div>
+
+  <div class="picker-pop" id="datePickerPop" style="display:none"></div>
+  <div class="picker-pop" id="timePickerPop" style="display:none;width:220px"></div>
+  <div class="picker-pop" id="listPickerPop" style="display:none;width:196px;padding:6px"></div>
 
   <div class="list-popover" id="listPopover" style="display:none">
     <input class="search-input" id="newListName" placeholder="新清单名称（如 Personal）" style="width:100%" />
@@ -880,10 +1037,16 @@
     editingId: null,
     composerOpen: false,
     composerBucket: 'today',
+    composerDate: '',
+    composerTime: '',
+    composerListId: '',
     composerAssignee: 'human',
     composerSpaceRef: '',
     composerSpaceMountId: '',
     composerTimeBlock: 0,
+    pickerCalYear: new Date().getFullYear(),
+    pickerCalMonth: new Date().getMonth(),
+    activePicker: null,
     spaceContext: null,
     scopeToCurrentSpace: false,
     newListColor: SWATCHES[0],
@@ -1203,26 +1366,223 @@
     fill('colToday', today, '今天很清爽')
   }
 
-  function populateListSelect(selectedId) {
-    const sel = document.getElementById('fList')
-    let html = `<option value="">无</option>`
-    for (const l of state.lists) {
-      html += `<option value="${esc(l.id)}" ${l.id === selectedId ? 'selected' : ''}>${esc(l.title)}</option>`
-    }
-    sel.innerHTML = html
+  function closeAllPickers() {
+    state.activePicker = null
+    document.getElementById('datePickerPop').style.display = 'none'
+    document.getElementById('timePickerPop').style.display = 'none'
+    document.getElementById('listPickerPop').style.display = 'none'
   }
 
-  function highlightDatePresets() {
-    const val = document.getElementById('fDate').value
+  function renderDateControls() {
+    const val = state.composerDate || ''
     const tomorrow = state.today ? addDays(state.today, 1) : ''
+    const isToday = Boolean(val && val === state.today)
+    const isTomorrow = Boolean(val && val === tomorrow)
+    const isWeek = Boolean(val && val === state.weekEnd && state.weekEnd !== state.today && state.weekEnd !== tomorrow)
     document.querySelectorAll('[data-date-preset]').forEach((btn) => {
       const p = btn.getAttribute('data-date-preset')
-      const match =
-        (p === 'today' && val === state.today) ||
-        (p === 'tomorrow' && val === tomorrow) ||
-        (p === 'week' && val === state.weekEnd && state.weekEnd !== state.today)
-      btn.classList.toggle('active', Boolean(match))
+      const match = (p === 'today' && isToday) || (p === 'tomorrow' && isTomorrow) || (p === 'week' && isWeek)
+      btn.classList.toggle('active', match)
     })
+    const pickBtn = document.getElementById('btnPickDate')
+    const isCustom = Boolean(val && !isToday && !isTomorrow && !isWeek)
+    pickBtn.textContent = isCustom ? fmtShortDate(val) : '···'
+    pickBtn.classList.toggle('active', isCustom || state.activePicker === 'date')
+  }
+
+  function renderTimeControls() {
+    const btn = document.getElementById('btnPickTime')
+    btn.textContent = state.composerTime || '无'
+    btn.classList.toggle('active', Boolean(state.composerTime) || state.activePicker === 'time')
+  }
+
+  function renderListControl() {
+    const btn = document.getElementById('btnPickList')
+    const found = state.lists.find((l) => l.id === state.composerListId)
+    if (found) {
+      btn.innerHTML = `<span class="ring" style="--ring-color:${esc(found.color || '#3b82f6')};width:8px;height:8px;border-width:1.8px"></span><span>${esc(found.title)}</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>`
+      btn.classList.add('active')
+    } else {
+      btn.innerHTML = `<span class="ring" style="--ring-color:var(--prism-dim);width:8px;height:8px;border-width:1.6px;opacity:0.55"></span><span>无</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>`
+      btn.classList.remove('active')
+    }
+  }
+
+  function renderDatePickerPop() {
+    const pop = document.getElementById('datePickerPop')
+    const y = state.pickerCalYear
+    const m = state.pickerCalMonth
+    const first = new Date(y, m, 1)
+    const startDow = first.getDay()
+    const startDate = new Date(y, m, 1 - startDow)
+    const cells = []
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + i)
+      const ds = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+      const muted = d.getMonth() !== m ? 'muted' : ''
+      const isT = ds === state.today ? 'today' : ''
+      const isSel = ds === state.composerDate ? 'selected' : ''
+      cells.push(`<button type="button" class="cal-day ${muted} ${isT} ${isSel}" data-pick-day="${ds}">${d.getDate()}</button>`)
+    }
+    pop.innerHTML = `
+      <div class="cal-nav">
+        <button type="button" class="icon-btn" id="calPrevM" style="width:24px;height:24px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg></button>
+        <span class="cal-month-label">${y}年${m + 1}月</span>
+        <button type="button" class="icon-btn" id="calNextM" style="width:24px;height:24px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg></button>
+      </div>
+      <div class="cal-weekdays"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+      <div class="cal-grid">${cells.join('')}</div>
+      <div class="picker-foot">
+        <button type="button" class="btn-ghost" id="calClear" style="height:24px;padding:0 8px">清除</button>
+        <button type="button" class="chip-btn" id="calToday">今天</button>
+      </div>
+    `
+    pop.querySelector('#calPrevM').addEventListener('click', (e) => {
+      e.stopPropagation()
+      if (state.pickerCalMonth === 0) { state.pickerCalYear -= 1; state.pickerCalMonth = 11 } else state.pickerCalMonth -= 1
+      renderDatePickerPop()
+    })
+    pop.querySelector('#calNextM').addEventListener('click', (e) => {
+      e.stopPropagation()
+      if (state.pickerCalMonth === 11) { state.pickerCalYear += 1; state.pickerCalMonth = 0 } else state.pickerCalMonth += 1
+      renderDatePickerPop()
+    })
+    pop.querySelector('#calClear').addEventListener('click', (e) => {
+      e.stopPropagation()
+      state.composerDate = ''
+      closeAllPickers()
+      renderDateControls()
+    })
+    pop.querySelector('#calToday').addEventListener('click', (e) => {
+      e.stopPropagation()
+      state.composerDate = state.today
+      closeAllPickers()
+      renderDateControls()
+    })
+    pop.querySelectorAll('[data-pick-day]').forEach((b) => {
+      b.addEventListener('click', (e) => {
+        e.stopPropagation()
+        state.composerDate = b.getAttribute('data-pick-day')
+        closeAllPickers()
+        renderDateControls()
+      })
+    })
+  }
+
+  function renderTimePickerPop() {
+    const pop = document.getElementById('timePickerPop')
+    const parts = (state.composerTime || '09:00').split(':')
+    const selH = parts[0] || '09'
+    const selM = parts[1] || '00'
+    const presets = ['09:00', '12:00', '15:00', '18:00', '20:00', '22:00']
+    const hours = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))
+    const mins = ['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55']
+    pop.innerHTML = `
+      <div class="time-presets">
+        ${presets.map((t) => `<button type="button" class="chip-btn ${state.composerTime === t ? 'active' : ''}" style="justify-content:center" data-preset-t="${t}">${t}</button>`).join('')}
+      </div>
+      <div class="time-cols">
+        <div>
+          <div class="time-col-head">时</div>
+          <div class="time-scroll" id="timeHScroll">
+            ${hours.map((h) => `<button type="button" class="time-opt ${state.composerTime && h === selH ? 'selected' : ''}" data-pick-h="${h}">${h}</button>`).join('')}
+          </div>
+        </div>
+        <div>
+          <div class="time-col-head">分</div>
+          <div class="time-scroll" id="timeMScroll">
+            ${mins.map((mi) => `<button type="button" class="time-opt ${state.composerTime && mi === selM ? 'selected' : ''}" data-pick-m="${mi}">${mi}</button>`).join('')}
+          </div>
+        </div>
+      </div>
+      <div class="picker-foot">
+        <button type="button" class="btn-ghost" id="timeClear" style="height:24px;padding:0 8px">清除提醒</button>
+        <button type="button" class="btn-primary" id="timeDone" style="height:24px;padding:0 10px;font-size:12px">确定</button>
+      </div>
+    `
+    pop.querySelectorAll('[data-preset-t]').forEach((b) => {
+      b.addEventListener('click', (e) => {
+        e.stopPropagation()
+        state.composerTime = b.getAttribute('data-preset-t')
+        closeAllPickers()
+        renderTimeControls()
+      })
+    })
+    pop.querySelectorAll('[data-pick-h]').forEach((b) => {
+      b.addEventListener('click', (e) => {
+        e.stopPropagation()
+        const curM = (state.composerTime || '09:00').split(':')[1] || '00'
+        state.composerTime = `${b.getAttribute('data-pick-h')}:${curM}`
+        renderTimeControls()
+        renderTimePickerPop()
+      })
+    })
+    pop.querySelectorAll('[data-pick-m]').forEach((b) => {
+      b.addEventListener('click', (e) => {
+        e.stopPropagation()
+        const curH = (state.composerTime || '09:00').split(':')[0] || '09'
+        state.composerTime = `${curH}:${b.getAttribute('data-pick-m')}`
+        renderTimeControls()
+        renderTimePickerPop()
+      })
+    })
+    pop.querySelector('#timeClear').addEventListener('click', (e) => {
+      e.stopPropagation()
+      state.composerTime = ''
+      closeAllPickers()
+      renderTimeControls()
+    })
+    pop.querySelector('#timeDone').addEventListener('click', (e) => {
+      e.stopPropagation()
+      if (!state.composerTime) state.composerTime = '09:00'
+      closeAllPickers()
+      renderTimeControls()
+    })
+  }
+
+  function renderListPickerPop() {
+    const pop = document.getElementById('listPickerPop')
+    let html = `<button type="button" class="list-menu-item ${!state.composerListId ? 'selected' : ''}" data-pick-list=""><span class="ring" style="--ring-color:var(--prism-dim);opacity:0.55"></span><span>无清单</span></button>`
+    for (const l of state.lists) {
+      html += `<button type="button" class="list-menu-item ${state.composerListId === l.id ? 'selected' : ''}" data-pick-list="${esc(l.id)}"><span class="ring" style="--ring-color:${esc(l.color || '#3b82f6')}"></span><span>${esc(l.title)}</span></button>`
+    }
+    pop.innerHTML = html
+    pop.querySelectorAll('[data-pick-list]').forEach((b) => {
+      b.addEventListener('click', (e) => {
+        e.stopPropagation()
+        state.composerListId = b.getAttribute('data-pick-list') || ''
+        closeAllPickers()
+        renderListControl()
+      })
+    })
+  }
+
+  function openPicker(kind) {
+    const was = state.activePicker === kind
+    closeAllPickers()
+    if (was) {
+      renderDateControls()
+      renderTimeControls()
+      return
+    }
+    state.activePicker = kind
+    if (kind === 'date') {
+      const refStr = state.composerDate || state.today
+      if (refStr) {
+        const p = refStr.split('-').map(Number)
+        if (p.length === 3) { state.pickerCalYear = p[0]; state.pickerCalMonth = p[1] - 1 }
+      }
+      renderDatePickerPop()
+      document.getElementById('datePickerPop').style.display = 'flex'
+      renderDateControls()
+    } else if (kind === 'time') {
+      renderTimePickerPop()
+      document.getElementById('timePickerPop').style.display = 'flex'
+      renderTimeControls()
+    } else if (kind === 'list') {
+      renderListPickerPop()
+      document.getElementById('listPickerPop').style.display = 'flex'
+    }
   }
 
   function renderComposerExtras() {
@@ -1247,9 +1607,13 @@
   }
 
   function openComposer(item = null) {
+    closeAllPickers()
     state.composerOpen = true
     state.editingId = item ? item.id : null
     state.composerBucket = item ? item.bucket : 'today'
+    state.composerDate = item ? item.dueDate || '' : ''
+    state.composerTime = item && item.remindAt ? fmtTimeFromIso(item.remindAt) : ''
+    state.composerListId = item ? item.listId || '' : state.filterListId || ''
     state.composerAssignee = item && item.assignee === 'agent' ? 'agent' : 'human'
     state.composerSpaceRef = item ? item.spaceRef || '' : ''
     state.composerSpaceMountId = item ? item.spaceMountId || '' : ''
@@ -1258,21 +1622,21 @@
     document.getElementById('composer').style.display = 'flex'
     document.getElementById('fTitle').value = item ? item.title : ''
     document.getElementById('fNotes').value = item ? item.notes || '' : ''
-    document.getElementById('fDate').value = item ? item.dueDate || '' : ''
-    document.getElementById('fTime').value = item && item.remindAt ? fmtTimeFromIso(item.remindAt) : ''
     document.getElementById('fAgentPrompt').value = item ? item.agentPrompt || '' : ''
     document.getElementById('fRrule').value = item ? item.rrule || '' : ''
-    populateListSelect(item ? item.listId || '' : state.filterListId || '')
     document.getElementById('btnDelete').style.visibility = item ? 'visible' : 'hidden'
     document.getElementById('btnAskCopilot').style.display = item ? 'inline-flex' : 'none'
     document.getElementById('btnSubmit').textContent = item ? '保存' : '创建'
-    highlightDatePresets()
+    renderDateControls()
+    renderTimeControls()
+    renderListControl()
     renderComposerExtras()
     document.getElementById('fTitle').focus()
     render()
   }
 
   function closeComposer() {
+    closeAllPickers()
     state.composerOpen = false
     state.editingId = null
     document.getElementById('composer').style.display = 'none'
@@ -1284,9 +1648,9 @@
     const title = document.getElementById('fTitle').value.trim()
     if (!title) return
     const notes = document.getElementById('fNotes').value.trim()
-    const dueDate = document.getElementById('fDate').value || ''
-    const timeVal = document.getElementById('fTime').value || ''
-    const listId = document.getElementById('fList').value || ''
+    const dueDate = state.composerDate || ''
+    const timeVal = state.composerTime || ''
+    const listId = state.composerListId || ''
     const agentPrompt = document.getElementById('fAgentPrompt').value.trim()
     const rrule = state.composerAssignee === 'agent' ? document.getElementById('fRrule').value || '' : ''
     const payload = {
@@ -1330,6 +1694,7 @@
       const pop = document.getElementById('syncPopover')
       const opening = pop.style.display === 'none'
       pop.style.display = opening ? 'flex' : 'none'
+      document.getElementById('btnSyncSettings').classList.toggle('active', opening)
       if (opening) {
         const st = await invoke('thingsSync', { mode: 'status' }).catch(() => null)
         if (st && st.caldav) {
@@ -1342,6 +1707,7 @@
     })
     document.getElementById('btnCloseSyncPop').addEventListener('click', () => {
       document.getElementById('syncPopover').style.display = 'none'
+      document.getElementById('btnSyncSettings').classList.remove('active')
     })
     document.getElementById('btnSaveCaldav').addEventListener('click', async () => {
       await invoke('thingsSync', {
@@ -1371,8 +1737,9 @@
     document.querySelectorAll('[data-tb]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.composerTimeBlock = Number(btn.getAttribute('data-tb')) || 0
-        if (state.composerTimeBlock > 0 && !document.getElementById('fTime').value) {
-          document.getElementById('fTime').value = '10:00'
+        if (state.composerTimeBlock > 0 && !state.composerTime) {
+          state.composerTime = '10:00'
+          renderTimeControls()
         }
         renderComposerExtras()
       })
@@ -1435,18 +1802,35 @@
     })
 
     document.querySelectorAll('[data-date-preset]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation()
+        closeAllPickers()
         const p = btn.getAttribute('data-date-preset')
-        const dateEl = document.getElementById('fDate')
-        if (p === 'today') dateEl.value = state.today
-        else if (p === 'tomorrow') dateEl.value = addDays(state.today, 1)
-        else if (p === 'week') dateEl.value = state.weekEnd
-        highlightDatePresets()
+        const target =
+          p === 'today' ? state.today : p === 'tomorrow' ? addDays(state.today, 1) : state.weekEnd
+        state.composerDate = state.composerDate === target ? '' : target
+        renderDateControls()
       })
     })
-    document.getElementById('fDate').addEventListener('change', highlightDatePresets)
-    document.getElementById('btnClearTime').addEventListener('click', () => {
-      document.getElementById('fTime').value = ''
+    document.getElementById('btnPickDate').addEventListener('click', (e) => {
+      e.stopPropagation()
+      openPicker('date')
+    })
+    document.getElementById('btnPickTime').addEventListener('click', (e) => {
+      e.stopPropagation()
+      openPicker('time')
+    })
+    document.getElementById('btnPickList').addEventListener('click', (e) => {
+      e.stopPropagation()
+      openPicker('list')
+    })
+    document.addEventListener('click', (e) => {
+      if (!state.activePicker) return
+      const t = e.target
+      if (t instanceof Element && t.closest('.picker-pop')) return
+      closeAllPickers()
+      renderDateControls()
+      renderTimeControls()
     })
 
     document.getElementById('btnCompleted').addEventListener('click', async () => {
@@ -1510,7 +1894,11 @@
       const tag = document.activeElement && document.activeElement.tagName
       const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
       if (e.key === 'Escape') {
-        if (document.getElementById('listPopover').style.display !== 'none') {
+        if (state.activePicker) {
+          closeAllPickers()
+          renderDateControls()
+          renderTimeControls()
+        } else if (document.getElementById('listPopover').style.display !== 'none') {
           document.getElementById('listPopover').style.display = 'none'
         } else if (state.composerOpen) {
           closeComposer()
