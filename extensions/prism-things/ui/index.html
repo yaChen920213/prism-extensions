@@ -6,13 +6,15 @@
 <title>提醒事项</title>
 <style>
   :root {
-    --prism-bg: #f8f8f8;
+    --prism-bg: #f0f0f0;
+    --prism-content: #f8f8f8;
     --prism-panel: #ffffff;
-    --prism-surface: #f4f4f5;
-    --prism-panel2: #eceef1;
-    --prism-text: #18181b;
-    --prism-dim: #71717a;
-    --prism-border: #e4e4e7;
+    --prism-surface: #f8f8f8;
+    --prism-panel2: #ececec;
+    --prism-text: #262626;
+    --prism-dim: rgba(38, 38, 38, 0.68);
+    --prism-border: rgba(13, 13, 13, 0.1);
+    --prism-border-faint: rgba(13, 13, 13, 0.05);
     --prism-accent: #18181b;
     --prism-accent-text: #ffffff;
     --prism-theme: #3b82f6;
@@ -40,7 +42,7 @@
     margin: 0;
     padding: 0;
     height: 100%;
-    background: var(--prism-panel);
+    background: var(--prism-content, var(--prism-surface));
     color: var(--prism-text);
     font: 13.5px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
     -webkit-font-smoothing: antialiased;
@@ -53,7 +55,7 @@
     display: flex;
     flex-direction: column;
     height: 100%;
-    background: var(--prism-panel);
+    background: var(--prism-content, var(--prism-surface));
   }
 
   /* 顶部极简操作带 */
@@ -64,7 +66,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    border-bottom: 1px solid var(--prism-border);
+    border-bottom: 1px solid var(--prism-border-faint, var(--prism-border));
     flex-shrink: 0;
   }
   .topbar-left {
@@ -239,7 +241,8 @@
     margin-bottom: 12px;
     padding: 8px 10px;
     border-radius: 8px;
-    background: var(--prism-surface);
+    background: var(--prism-panel);
+    border: 1px solid color-mix(in srgb, var(--prism-border) 70%, transparent);
     display: flex;
     flex-direction: column;
     gap: 5px;
@@ -302,8 +305,8 @@
     border-radius: 8px;
     transition: background 120ms ease, opacity 140ms ease;
   }
-  .item:hover { background: color-mix(in srgb, var(--prism-surface) 75%, transparent); }
-  .item.selected { background: var(--prism-surface); }
+  .item:hover { background: color-mix(in srgb, var(--prism-text) 4%, transparent); }
+  .item.selected { background: color-mix(in srgb, var(--prism-text) 6%, transparent); }
   .item.dragging { opacity: 0.45; }
   .item.done .item-title { text-decoration: line-through; color: var(--prism-dim); }
   .item.done { opacity: 0.62; }
@@ -314,7 +317,7 @@
     height: 16px;
     border-radius: 4.5px;
     border: 1.5px solid var(--prism-border);
-    background: var(--prism-surface);
+    background: var(--prism-panel);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -389,22 +392,21 @@
     text-align: center;
   }
 
-  /* 右下角悬浮快速录入 / 编辑卡（复刻参考图） */
+  /* 右下角悬浮快速录入 / 编辑卡（纯圆 + 图标按钮） */
   .fab {
     position: absolute;
-    right: 20px;
-    bottom: 20px;
-    height: 36px;
-    padding: 0 14px;
+    right: 22px;
+    bottom: 22px;
+    width: 40px;
+    height: 40px;
+    padding: 0;
     border: none;
     border-radius: 999px;
     background: var(--prism-accent);
     color: var(--prism-accent-text);
-    font-size: 12.5px;
-    font-weight: 500;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    justify-content: center;
     cursor: pointer;
     box-shadow: var(--card-shadow);
     z-index: 20;
@@ -719,9 +721,8 @@
     </section>
   </div>
 
-  <button class="fab" id="fabNew" title="新建提醒 (N)">
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
-    <span>新建</span>
+  <button class="fab" id="fabNew" title="新建提醒 (N)" aria-label="新建提醒">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
   </button>
 
   <div class="composer" id="composer" style="display:none">
@@ -1523,12 +1524,29 @@
     })
   }
 
+  let eventsBound = false
+  let bootstrapped = false
+
   async function bootstrap() {
-    bindEvents()
+    if (!eventsBound) {
+      eventsBound = true
+      bindEvents()
+    }
+    if (bootstrapped) return
+    bootstrapped = true
     await refresh(true)
     // 启动静默尝试一次增量同步（权限未授或非 macOS 静默忽略）
     void runSync(true)
   }
+
+  // 脚本就绪即先绑 DOM 事件并向宿主发 ready 握手，确保绝不漏掉 init
+  if (!eventsBound) {
+    eventsBound = true
+    bindEvents()
+  }
+  try {
+    window.parent.postMessage({ __prismExtUi: 1, type: 'ready' }, '*')
+  } catch {}
 })()
 </script>
 </body>
