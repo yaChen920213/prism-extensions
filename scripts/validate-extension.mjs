@@ -14,9 +14,18 @@ const NAME_RE = /^[a-z][a-z0-9-]{1,63}$/
 const VERSION_RE = /^\d+\.\d+\.\d+$/
 const TOOL_RE = /^[A-Za-z][A-Za-z0-9_]{0,63}$/
 const FLOW_RE = /^[a-z][a-z0-9-]{0,63}$/
-const BASE_PERMS = ['capabilities:run', 'flows:run', 'assets:read', 'assets:write', 'storage']
+const BASE_PERMS = [
+  'capabilities:run',
+  'flows:run',
+  'assets:read',
+  'assets:write',
+  'storage',
+  'vault:data',
+  'system:reminders',
+  'system:calendar'
+]
 const NET_RE = /^net:(\*\.[a-z0-9][a-z0-9.-]{0,251}[a-z0-9]|[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?|localhost)$/
-const ALLOWED_EXT = /\.(js|json|md|txt|png|svg|wasm)$/i
+const ALLOWED_EXT = /\.(js|json|md|txt|png|svg|wasm|html|css)$/i
 const MAX_FILES = 100
 const MAX_TOTAL = 10 * 1024 * 1024
 const root = process.cwd()
@@ -76,7 +85,20 @@ for (const target of targets.length > 0 ? targets : readdirSync(join(root, 'exte
   }
   const tools = Array.isArray(m.tools) ? m.tools : []
   const flows = Array.isArray(m.flows) ? m.flows : []
-  if (tools.length === 0 && flows.length === 0) fail(`${label}: 既无 tools 也无 flows`)
+  const hasUi = Boolean(m.ui && typeof m.ui === 'object')
+  if (tools.length === 0 && flows.length === 0 && !hasUi) fail(`${label}: 既无 tools、flows 也无 ui`)
+  if (hasUi) {
+    const uiEntry = m.ui.entry
+    if (typeof uiEntry !== 'string' || !/^[\w][\w./-]*\.html?$/.test(uiEntry) || uiEntry.includes('..')) {
+      fail(`${label}: ui.entry 不合法 ${uiEntry}`)
+    } else if (!existsSync(join(dir, uiEntry))) {
+      fail(`${label}: ui.entry 文件不存在 ${uiEntry}`)
+    }
+  }
+  if (typeof m.skill === 'string') {
+    if (!/^[\w][\w./-]*\.md$/.test(m.skill) || m.skill.includes('..')) fail(`${label}: skill 不合法 ${m.skill}`)
+    else if (!existsSync(join(dir, m.skill))) fail(`${label}: skill 文件不存在 ${m.skill}`)
+  }
   const toolNames = new Set()
   for (const t of tools) {
     if (!TOOL_RE.test(t.name ?? '')) fail(`${label}: 工具名不合法 ${t.name}`)
@@ -114,6 +136,7 @@ for (const target of targets.length > 0 ? targets : readdirSync(join(root, 'exte
     industry: Array.isArray(m.industry) ? m.industry.filter((x) => typeof x === 'string') : ['通用'],
     permissions: perms,
     tools: tools.map((t) => t.name),
+    ...(hasUi ? { hasUi: true } : {}),
     subdir: target.replaceAll('\\', '/'),
     manifestSha256: createHash('sha256').update(text, 'utf8').digest('hex')
   })

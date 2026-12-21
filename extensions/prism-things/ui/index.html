@@ -1,0 +1,1207 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>提醒事项</title>
+<style>
+  :root {
+    --prism-bg: #f8f8f8;
+    --prism-panel: #ffffff;
+    --prism-surface: #f4f4f5;
+    --prism-panel2: #eceef1;
+    --prism-text: #18181b;
+    --prism-dim: #71717a;
+    --prism-border: #e4e4e7;
+    --prism-accent: #18181b;
+    --prism-accent-text: #ffffff;
+    --prism-theme: #3b82f6;
+    --prism-theme-hover: #2563eb;
+    --prism-theme-soft: rgba(59, 130, 246, 0.12);
+    --prism-theme-text: #2563eb;
+    --prism-on-theme: #ffffff;
+    --amber-bg: rgba(245, 158, 11, 0.14);
+    --amber-fg: #b45309;
+    --danger-bg: rgba(239, 68, 68, 0.14);
+    --danger-fg: #dc2626;
+    --tag-bg: rgba(113, 113, 122, 0.09);
+    --card-shadow: 0 14px 36px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06);
+  }
+  [data-theme="dark"] {
+    --amber-bg: rgba(245, 158, 11, 0.2);
+    --amber-fg: #fbbf24;
+    --danger-bg: rgba(239, 68, 68, 0.22);
+    --danger-fg: #f87171;
+    --tag-bg: rgba(255, 255, 255, 0.07);
+    --card-shadow: 0 18px 42px rgba(0, 0, 0, 0.45), 0 2px 10px rgba(0, 0, 0, 0.3);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: var(--prism-panel);
+    color: var(--prism-text);
+    font: 13.5px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+  button, input, textarea, select { font-family: inherit; }
+
+  .shell {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: var(--prism-panel);
+  }
+
+  /* 顶部极简操作带 */
+  .topbar {
+    height: 40px;
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px solid var(--prism-border);
+    flex-shrink: 0;
+  }
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .sync-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 9px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--prism-dim);
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease;
+  }
+  .sync-pill:hover { background: var(--prism-surface); color: var(--prism-text); }
+  .sync-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--prism-dim);
+    opacity: 0.55;
+  }
+  .sync-dot.ok { background: #22c55e; opacity: 1; }
+  .sync-dot.warn { background: #f59e0b; opacity: 1; }
+  .spin { animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .search-input {
+    width: 168px;
+    height: 26px;
+    padding: 0 8px;
+    border: 1px solid var(--prism-border);
+    border-radius: 6px;
+    background: var(--prism-surface);
+    color: var(--prism-text);
+    font-size: 12px;
+    outline: none;
+  }
+  .search-input:focus { border-color: var(--prism-theme); background: var(--prism-panel); }
+  .icon-btn {
+    width: 28px;
+    height: 28px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--prism-dim);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease;
+  }
+  .icon-btn:hover { background: var(--prism-surface); color: var(--prism-text); }
+  .icon-btn.active { background: var(--prism-theme-soft); color: var(--prism-theme-text); }
+
+  /* 三栏时间地平线 */
+  .board {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1.05fr 1fr 1fr;
+  }
+  .board.list-mode {
+    grid-template-columns: 1fr;
+    max-width: 720px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  .col {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    padding: 16px 18px 20px;
+    border-right: 1px solid var(--prism-border);
+    transition: background 140ms ease;
+  }
+  .col:last-child { border-right: none; }
+  .col.drag-over { background: var(--prism-theme-soft); }
+
+  .col-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 14px;
+    min-height: 28px;
+    flex-shrink: 0;
+  }
+  .col-title-wrap {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 7px;
+  }
+  .col-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--prism-text);
+    letter-spacing: -0.01em;
+  }
+  .col-count {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--prism-dim);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 稍后栏顶部清单筛选条（复刻参考图） */
+  .list-filter-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .filter-all-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 24px;
+    padding: 0 8px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--prism-dim);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease;
+  }
+  .filter-all-btn:hover { background: var(--prism-surface); color: var(--prism-text); }
+  .filter-all-btn.active { background: var(--prism-surface); color: var(--prism-text); }
+  .list-dot-btn {
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    transition: background 120ms ease, transform 120ms ease;
+  }
+  .list-dot-btn:hover { background: var(--prism-surface); }
+  .list-dot-btn.active { background: var(--prism-surface); box-shadow: inset 0 0 0 1px var(--prism-border); }
+  .ring {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    border: 2px solid var(--ring-color, #3b82f6);
+    display: inline-block;
+    flex-shrink: 0;
+  }
+
+  /* 今日日历紧凑条 */
+  .cal-strip {
+    margin-bottom: 12px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--prism-surface);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .cal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: var(--prism-dim);
+    cursor: pointer;
+    user-select: none;
+  }
+  .cal-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    color: var(--prism-text);
+  }
+  .cal-time {
+    font-size: 11.5px;
+    color: var(--prism-dim);
+    font-variant-numeric: tabular-nums;
+    width: 38px;
+    flex-shrink: 0;
+  }
+  .cal-bar {
+    width: 3px;
+    height: 12px;
+    border-radius: 2px;
+    background: var(--prism-theme);
+    flex-shrink: 0;
+  }
+  .cal-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* 任务列表滚动区 */
+  .col-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 4px;
+    padding-bottom: 72px;
+  }
+  .col-body::-webkit-scrollbar { width: 5px; }
+  .col-body::-webkit-scrollbar-thumb { background: var(--prism-border); border-radius: 999px; }
+
+  .item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 11px 6px;
+    border-bottom: 1px solid color-mix(in srgb, var(--prism-border) 55%, transparent);
+    cursor: pointer;
+    border-radius: 8px;
+    transition: background 120ms ease, opacity 140ms ease;
+  }
+  .item:hover { background: color-mix(in srgb, var(--prism-surface) 75%, transparent); }
+  .item.selected { background: var(--prism-surface); }
+  .item.dragging { opacity: 0.45; }
+  .item.done .item-title { text-decoration: line-through; color: var(--prism-dim); }
+  .item.done { opacity: 0.62; }
+
+  .check {
+    margin-top: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 4.5px;
+    border: 1.5px solid var(--prism-border);
+    background: var(--prism-surface);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+    padding: 0;
+    color: transparent;
+    transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+  }
+  .check:hover { border-color: var(--prism-theme); }
+  .check.checked {
+    background: var(--prism-theme);
+    border-color: var(--prism-theme);
+    color: var(--prism-on-theme);
+  }
+
+  .item-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .item-title {
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--prism-text);
+    line-height: 1.38;
+    word-break: break-word;
+  }
+  .item-notes {
+    font-size: 12px;
+    color: var(--prism-dim);
+    line-height: 1.45;
+    white-space: pre-line;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .badges {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 21px;
+    padding: 0 7px;
+    border-radius: 6px;
+    background: var(--tag-bg);
+    color: var(--prism-dim);
+    font-size: 11.5px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  .badge.amber { background: var(--amber-bg); color: var(--amber-fg); }
+  .badge.danger { background: var(--danger-bg); color: var(--danger-fg); }
+
+  .empty {
+    padding: 28px 8px;
+    color: var(--prism-dim);
+    font-size: 12px;
+    opacity: 0.7;
+    text-align: center;
+  }
+
+  /* 右下角悬浮快速录入 / 编辑卡（复刻参考图） */
+  .fab {
+    position: absolute;
+    right: 20px;
+    bottom: 20px;
+    height: 36px;
+    padding: 0 14px;
+    border: none;
+    border-radius: 999px;
+    background: var(--prism-accent);
+    color: var(--prism-accent-text);
+    font-size: 12.5px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    box-shadow: var(--card-shadow);
+    z-index: 20;
+    transition: transform 120ms ease, opacity 120ms ease;
+  }
+  .fab:hover { opacity: 0.92; transform: translateY(-1px); }
+
+  .composer {
+    position: absolute;
+    right: 20px;
+    bottom: 20px;
+    width: 316px;
+    border-radius: 14px;
+    background: var(--prism-panel);
+    border: 1px solid var(--prism-border);
+    box-shadow: var(--card-shadow);
+    padding: 14px 16px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 30;
+  }
+  .composer-title {
+    width: 100%;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--prism-text);
+    font-size: 14px;
+    font-weight: 500;
+    padding: 2px 0;
+  }
+  .composer-title::placeholder { color: var(--prism-dim); opacity: 0.65; }
+  .composer-notes {
+    width: 100%;
+    min-height: 46px;
+    max-height: 110px;
+    resize: none;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--prism-dim);
+    font-size: 12.5px;
+    line-height: 1.45;
+    padding: 0;
+  }
+  .composer-notes::placeholder { color: var(--prism-dim); opacity: 0.55; }
+
+  .meta-rows {
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid color-mix(in srgb, var(--prism-border) 60%, transparent);
+    margin-top: 2px;
+  }
+  .meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--prism-border) 50%, transparent);
+    font-size: 12.5px;
+  }
+  .meta-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--prism-text);
+    font-weight: 500;
+    flex-shrink: 0;
+  }
+  .meta-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .chip-btn {
+    height: 24px;
+    padding: 0 8px;
+    border: none;
+    border-radius: 6px;
+    background: var(--prism-surface);
+    color: var(--prism-dim);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease;
+  }
+  .chip-btn:hover { background: var(--prism-panel2); color: var(--prism-text); }
+  .chip-btn.active { background: var(--prism-theme-soft); color: var(--prism-theme-text); }
+  .meta-input {
+    height: 24px;
+    padding: 0 6px;
+    border: 1px solid var(--prism-border);
+    border-radius: 6px;
+    background: var(--prism-surface);
+    color: var(--prism-text);
+    font-size: 11.5px;
+    outline: none;
+  }
+  .meta-select {
+    height: 24px;
+    padding: 0 8px;
+    border: none;
+    border-radius: 6px;
+    background: var(--prism-surface);
+    color: var(--prism-text);
+    font-size: 12px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  .composer-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 4px;
+  }
+  .btn-primary {
+    height: 28px;
+    padding: 0 14px;
+    border: none;
+    border-radius: 7px;
+    background: var(--prism-accent);
+    color: var(--prism-accent-text);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .btn-primary:disabled { opacity: 0.35; cursor: default; }
+  .btn-ghost {
+    height: 28px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--prism-dim);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .btn-ghost:hover { background: var(--prism-surface); color: var(--prism-text); }
+
+  /* 新建清单轻量弹层 */
+  .list-popover {
+    position: absolute;
+    top: 86px;
+    left: 20px;
+    width: 240px;
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--prism-panel);
+    border: 1px solid var(--prism-border);
+    box-shadow: var(--card-shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    z-index: 40;
+  }
+  .swatches { display: flex; gap: 8px; align-items: center; }
+  .swatch {
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    padding: 0;
+  }
+  .swatch.active { box-shadow: 0 0 0 2px var(--prism-panel), 0 0 0 3.5px var(--prism-text); }
+</style>
+</head>
+<body>
+<div class="shell" id="app">
+  <div class="topbar">
+    <div class="topbar-left">
+      <button class="sync-pill" id="btnSync" title="与 macOS Apple 提醒事项和日历双向同步">
+        <span class="sync-dot" id="syncDot"></span>
+        <span id="syncText">提醒事项</span>
+      </button>
+    </div>
+    <div class="topbar-right">
+      <input class="search-input" id="searchInput" placeholder="筛选提醒..." style="display:none" />
+      <button class="icon-btn" id="btnSearch" title="搜索">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      </button>
+      <button class="icon-btn" id="btnCompleted" title="显示/隐藏已完成">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      </button>
+      <button class="icon-btn" id="btnLayout" title="切换三栏 / 列表视图">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="M15 4v16"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="board" id="board">
+    <section class="col" data-bucket="later">
+      <div class="col-head">
+        <div class="col-title-wrap">
+          <span class="col-title">稍后</span>
+          <span class="col-count" id="countLater">0</span>
+        </div>
+        <div class="list-filter-bar" id="listFilterBar"></div>
+      </div>
+      <div class="col-body" id="colLater"></div>
+    </section>
+
+    <section class="col" data-bucket="week">
+      <div class="col-head">
+        <div class="col-title-wrap">
+          <span class="col-title">本周</span>
+          <span class="col-count" id="countWeek">0</span>
+        </div>
+      </div>
+      <div class="col-body" id="colWeek"></div>
+    </section>
+
+    <section class="col" data-bucket="today">
+      <div class="col-head">
+        <div class="col-title-wrap">
+          <span class="col-title">今天</span>
+          <span class="col-count" id="countToday">0</span>
+        </div>
+      </div>
+      <div id="calStripWrap"></div>
+      <div class="col-body" id="colToday"></div>
+    </section>
+  </div>
+
+  <button class="fab" id="fabNew" title="新建提醒 (N)">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+    <span>新建</span>
+  </button>
+
+  <div class="composer" id="composer" style="display:none">
+    <input class="composer-title" id="fTitle" placeholder="接下来要做什么？" />
+    <textarea class="composer-notes" id="fNotes" placeholder="备注"></textarea>
+    <div class="meta-rows">
+      <div class="meta-row">
+        <span class="meta-label">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          日期
+        </span>
+        <div class="meta-controls">
+          <button type="button" class="chip-btn" data-date-preset="today">今天</button>
+          <button type="button" class="chip-btn" data-date-preset="tomorrow">明天</button>
+          <button type="button" class="chip-btn" data-date-preset="week">本周</button>
+          <input type="date" class="meta-input" id="fDate" />
+        </div>
+      </div>
+      <div class="meta-row">
+        <span class="meta-label">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6m20 0-3-3"/></svg>
+          提醒
+        </span>
+        <div class="meta-controls">
+          <input type="time" class="meta-input" id="fTime" />
+          <button type="button" class="chip-btn" id="btnClearTime">无</button>
+        </div>
+      </div>
+      <div class="meta-row">
+        <span class="meta-label">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="4" width="16" height="16" rx="4"/></svg>
+          清单
+        </span>
+        <div class="meta-controls">
+          <select class="meta-select" id="fList"></select>
+        </div>
+      </div>
+    </div>
+    <div class="composer-foot">
+      <div>
+        <button type="button" class="icon-btn" id="btnDelete" title="删除">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 6h18M8 6V4h8v2m-7 4v7m6-7v7M5 6l1 14h12l1-14"/></svg>
+        </button>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center">
+        <button type="button" class="btn-ghost" id="btnCancel">取消</button>
+        <button type="button" class="btn-primary" id="btnSubmit">创建</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="list-popover" id="listPopover" style="display:none">
+    <input class="search-input" id="newListName" placeholder="新清单名称（如 Personal）" style="width:100%" />
+    <div class="swatches" id="listSwatches"></div>
+    <div style="display:flex;justify-content:flex-end;gap:6px">
+      <button type="button" class="btn-ghost" id="btnCancelList">取消</button>
+      <button type="button" class="btn-primary" id="btnCreateList">新建清单</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const SWATCHES = ['#22c55e', '#3b82f6', '#f59e0b', '#ec4899', '#8b5cf6', '#14b8a6', '#ef4444']
+  let bridgeToken = ''
+  let reqSeq = 0
+  const pending = new Map()
+
+  const state = {
+    today: '',
+    weekEnd: '',
+    lists: [],
+    items: [],
+    calendarEvents: [],
+    calExpanded: true,
+    sync: null,
+    syncing: false,
+    filterListId: null,
+    query: '',
+    includeCompleted: false,
+    listMode: false,
+    editingId: null,
+    composerOpen: false,
+    composerBucket: 'today',
+    newListColor: SWATCHES[0],
+    dragId: null
+  }
+
+  function applyTheme(theme) {
+    if (!theme) return
+    document.documentElement.dataset.theme = theme.mode === 'dark' ? 'dark' : 'light'
+    const tokens = theme.tokens || {}
+    for (const [k, v] of Object.entries(tokens)) {
+      if (typeof v === 'string') document.documentElement.style.setProperty(k, v)
+    }
+  }
+
+  function rpc(method, params) {
+    return new Promise((resolve, reject) => {
+      const reqId = `r_${++reqSeq}`
+      pending.set(reqId, { resolve, reject })
+      window.parent.postMessage({ __prismExtUi: 1, type: 'req', token: bridgeToken, reqId, method, params }, '*')
+    })
+  }
+
+  function invoke(tool, args = {}) {
+    return rpc('ext.invoke', { tool, args })
+  }
+
+  function notify(message, level = 'info') {
+    rpc('ui.notify', { message, level }).catch(() => {})
+  }
+
+  window.addEventListener('message', (ev) => {
+    const msg = ev.data
+    if (!msg || msg.__prismExtUi !== 1) return
+    if (msg.type === 'init') {
+      bridgeToken = msg.token || ''
+      applyTheme(msg.theme)
+      bootstrap()
+      return
+    }
+    if (msg.type === 'event' && msg.event === 'theme:changed') {
+      applyTheme(msg.payload)
+      return
+    }
+    if (msg.type === 'res' && msg.reqId && pending.has(msg.reqId)) {
+      const p = pending.get(msg.reqId)
+      pending.delete(msg.reqId)
+      if (msg.ok) p.resolve(msg.result)
+      else p.reject(new Error(msg.error || '操作失败'))
+    }
+  })
+
+  function esc(str) {
+    return String(str || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+  }
+
+  function fmtShortDate(dateStr) {
+    if (!dateStr) return ''
+    const parts = dateStr.split('-').map(Number)
+    if (parts.length !== 3) return dateStr
+    return `${parts[1]}月${parts[2]}日`
+  }
+
+  function fmtTimeFromIso(iso) {
+    if (!iso) return ''
+    const d = new Date(iso)
+    if (Number.isNaN(d.getTime())) return ''
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  }
+
+  function addDays(base, delta) {
+    const [y, m, d] = base.split('-').map(Number)
+    const dt = new Date(y, m - 1, d + delta)
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
+  }
+
+  async function refresh(includeCalendar = false) {
+    const res = await invoke('thingsQuery', {
+      bucket: 'all',
+      includeCompleted: state.includeCompleted,
+      includeCalendar,
+      ...(state.query ? { query: state.query } : {})
+    })
+    state.today = res.today
+    state.weekEnd = res.weekEnd
+    state.lists = res.lists || []
+    state.items = res.items || []
+    state.calendarEvents = res.calendarEvents || []
+    state.sync = res.sync || null
+    render()
+  }
+
+  async function runSync(silent = false) {
+    if (state.syncing) return
+    state.syncing = true
+    renderSyncStatus()
+    try {
+      const res = await invoke('thingsSync', { mode: 'sync' })
+      if (res && res.ok) {
+        const s = res.stats || {}
+        const msg = `已同步提醒事项（拉取 ${s.pulled || 0} · 推送 ${s.pushed || 0}）`
+        if (!silent) notify(msg, 'success')
+      } else if (!silent) {
+        notify((res && (res.error || res.note)) || '当前运行在本地模式', 'info')
+      }
+      await refresh(false)
+    } catch (err) {
+      if (!silent) notify(err.message || '同步失败', 'error')
+    } finally {
+      state.syncing = false
+      renderSyncStatus()
+    }
+  }
+
+  function renderSyncStatus() {
+    const dot = document.getElementById('syncDot')
+    const txt = document.getElementById('syncText')
+    dot.className = 'sync-dot'
+    if (state.syncing) {
+      txt.textContent = '同步中…'
+      dot.classList.add('warn')
+      return
+    }
+    if (state.sync && state.sync.lastError) {
+      dot.classList.add('warn')
+      txt.textContent = '本地模式（点此重试同步）'
+      return
+    }
+    if (state.sync && state.sync.lastSyncAt) {
+      dot.classList.add('ok')
+      txt.textContent = `已同步 ${fmtTimeFromIso(state.sync.lastSyncAt)}`
+      return
+    }
+    txt.textContent = '同步系统提醒'
+  }
+
+  function renderListFilterBar() {
+    const bar = document.getElementById('listFilterBar')
+    const allActive = state.filterListId === null ? 'active' : ''
+    let html = `<button type="button" class="filter-all-btn ${allActive}" data-filter-list="">全部</button>`
+    for (const l of state.lists) {
+      const act = state.filterListId === l.id ? 'active' : ''
+      html += `<button type="button" class="list-dot-btn ${act}" data-filter-list="${esc(l.id)}" title="${esc(l.title)}"><span class="ring" style="--ring-color:${esc(l.color || '#3b82f6')}"></span></button>`
+    }
+    html += `<button type="button" class="list-dot-btn" id="btnAddList" title="新建清单"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>`
+    bar.innerHTML = html
+
+    bar.querySelectorAll('[data-filter-list]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-filter-list')
+        state.filterListId = id ? id : null
+        render()
+      })
+    })
+    const addBtn = document.getElementById('btnAddList')
+    if (addBtn) {
+      addBtn.addEventListener('click', () => {
+        const pop = document.getElementById('listPopover')
+        pop.style.display = pop.style.display === 'none' ? 'flex' : 'none'
+        if (pop.style.display === 'flex') {
+          renderSwatches()
+          document.getElementById('newListName').focus()
+        }
+      })
+    }
+  }
+
+  function renderCalendarStrip() {
+    const wrap = document.getElementById('calStripWrap')
+    const events = state.calendarEvents || []
+    if (events.length === 0) {
+      wrap.innerHTML = ''
+      return
+    }
+    const rows = state.calExpanded
+      ? events
+          .slice(0, 5)
+          .map((ev) => {
+            const timeLabel = ev.allDay ? '全天' : fmtTimeFromIso(ev.start)
+            return `<div class="cal-row"><span class="cal-time">${esc(timeLabel)}</span><span class="cal-bar" style="background:${esc(ev.calendarColor || 'var(--prism-theme)')}"></span><span class="cal-title">${esc(ev.title)}</span></div>`
+          })
+          .join('')
+      : ''
+    wrap.innerHTML = `<div class="cal-strip"><div class="cal-head" id="calToggle"><span>今日日历 · ${events.length} 场日程</span><span>${state.calExpanded ? '收起' : '展开'}</span></div>${rows}</div>`
+    const t = document.getElementById('calToggle')
+    if (t) {
+      t.addEventListener('click', () => {
+        state.calExpanded = !state.calExpanded
+        renderCalendarStrip()
+      })
+    }
+  }
+
+  function renderItemCard(it) {
+    const badges = []
+    if (it.listTitle) {
+      badges.push(`<span class="badge"><span class="ring" style="--ring-color:${esc(it.listColor || '#3b82f6')};width:7px;height:7px;border-width:1.6px"></span>${esc(it.listTitle)}</span>`)
+    }
+    if (it.remindAt) {
+      const timeStr = fmtTimeFromIso(it.remindAt)
+      const label = it.dueDate && it.dueDate !== state.today ? `${fmtShortDate(it.dueDate)} ${timeStr}` : timeStr
+      const tone = it.overdue ? 'danger' : 'amber'
+      badges.push(`<span class="badge ${tone}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/></svg>${esc(label)}</span>`)
+    } else if (it.dueDate && it.dueDate !== state.today) {
+      const tone = it.overdue ? 'danger' : ''
+      badges.push(`<span class="badge ${tone}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/></svg>${esc(fmtShortDate(it.dueDate))}</span>`)
+    }
+    const sel = state.editingId === it.id && state.composerOpen ? 'selected' : ''
+    return `
+      <div class="item ${it.completed ? 'done' : ''} ${sel}" draggable="true" data-id="${esc(it.id)}">
+        <button type="button" class="check ${it.completed ? 'checked' : ''}" data-check="${esc(it.id)}" title="${it.completed ? '取消完成' : '标记完成'}">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2"><path d="M20 6 9 17l-5-5"/></svg>
+        </button>
+        <div class="item-main">
+          <div class="item-title">${esc(it.title)}</div>
+          ${it.notes ? `<div class="item-notes">${esc(it.notes)}</div>` : ''}
+          ${badges.length > 0 ? `<div class="badges">${badges.join('')}</div>` : ''}
+        </div>
+      </div>
+    `
+  }
+
+  function bindColumnItems(container) {
+    container.querySelectorAll('[data-check]').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation()
+        const id = btn.getAttribute('data-check')
+        const item = state.items.find((x) => x.id === id)
+        if (!item) return
+        await invoke('thingsMutate', { action: 'complete', id, completed: !item.completed })
+        await refresh(false)
+      })
+    })
+    container.querySelectorAll('.item[data-id]').forEach((el) => {
+      const id = el.getAttribute('data-id')
+      el.addEventListener('click', () => {
+        const item = state.items.find((x) => x.id === id)
+        if (item) openComposer(item)
+      })
+      el.addEventListener('dragstart', (e) => {
+        state.dragId = id
+        el.classList.add('dragging')
+        e.dataTransfer.effectAllowed = 'move'
+        e.dataTransfer.setData('text/plain', id)
+      })
+      el.addEventListener('dragend', () => {
+        state.dragId = null
+        el.classList.remove('dragging')
+        document.querySelectorAll('.col.drag-over').forEach((c) => c.classList.remove('drag-over'))
+      })
+    })
+  }
+
+  function render() {
+    renderSyncStatus()
+    renderListFilterBar()
+    renderCalendarStrip()
+    document.getElementById('board').classList.toggle('list-mode', state.listMode)
+    document.getElementById('btnCompleted').classList.toggle('active', state.includeCompleted)
+    document.getElementById('btnLayout').classList.toggle('active', state.listMode)
+
+    const visible = state.items.filter((it) => {
+      if (state.filterListId && it.listId !== state.filterListId) return false
+      return true
+    })
+
+    const later = visible.filter((i) => i.bucket === 'later')
+    const week = visible.filter((i) => i.bucket === 'week')
+    const today = visible.filter((i) => i.bucket === 'today')
+
+    document.getElementById('countLater').textContent = String(later.filter((i) => !i.completed).length)
+    document.getElementById('countWeek').textContent = String(week.filter((i) => !i.completed).length)
+    document.getElementById('countToday').textContent = String(today.filter((i) => !i.completed).length)
+
+    const fill = (id, list, emptyText) => {
+      const el = document.getElementById(id)
+      el.innerHTML = list.length > 0 ? list.map(renderItemCard).join('') : `<div class="empty">${emptyText}</div>`
+      bindColumnItems(el)
+    }
+    fill('colLater', later, '暂无稍后事项')
+    fill('colWeek', week, '拖拽或新建本周安排')
+    fill('colToday', today, '今天很清爽')
+  }
+
+  function populateListSelect(selectedId) {
+    const sel = document.getElementById('fList')
+    let html = `<option value="">无</option>`
+    for (const l of state.lists) {
+      html += `<option value="${esc(l.id)}" ${l.id === selectedId ? 'selected' : ''}>${esc(l.title)}</option>`
+    }
+    sel.innerHTML = html
+  }
+
+  function highlightDatePresets() {
+    const val = document.getElementById('fDate').value
+    const tomorrow = state.today ? addDays(state.today, 1) : ''
+    document.querySelectorAll('[data-date-preset]').forEach((btn) => {
+      const p = btn.getAttribute('data-date-preset')
+      const match =
+        (p === 'today' && val === state.today) ||
+        (p === 'tomorrow' && val === tomorrow) ||
+        (p === 'week' && val === state.weekEnd && state.weekEnd !== state.today)
+      btn.classList.toggle('active', Boolean(match))
+    })
+  }
+
+  function openComposer(item = null) {
+    state.composerOpen = true
+    state.editingId = item ? item.id : null
+    state.composerBucket = item ? item.bucket : 'today'
+    document.getElementById('fabNew').style.display = 'none'
+    document.getElementById('composer').style.display = 'flex'
+    document.getElementById('fTitle').value = item ? item.title : ''
+    document.getElementById('fNotes').value = item ? item.notes || '' : ''
+    document.getElementById('fDate').value = item ? item.dueDate || '' : ''
+    document.getElementById('fTime').value = item && item.remindAt ? fmtTimeFromIso(item.remindAt) : ''
+    populateListSelect(item ? item.listId || '' : state.filterListId || '')
+    document.getElementById('btnDelete').style.visibility = item ? 'visible' : 'hidden'
+    document.getElementById('btnSubmit').textContent = item ? '保存' : '创建'
+    highlightDatePresets()
+    document.getElementById('fTitle').focus()
+    render()
+  }
+
+  function closeComposer() {
+    state.composerOpen = false
+    state.editingId = null
+    document.getElementById('composer').style.display = 'none'
+    document.getElementById('fabNew').style.display = 'inline-flex'
+    render()
+  }
+
+  async function submitComposer() {
+    const title = document.getElementById('fTitle').value.trim()
+    if (!title) return
+    const notes = document.getElementById('fNotes').value.trim()
+    const dueDate = document.getElementById('fDate').value || ''
+    const timeVal = document.getElementById('fTime').value || ''
+    const listId = document.getElementById('fList').value || ''
+    const payload = {
+      title,
+      notes,
+      dueDate,
+      remindAt: timeVal,
+      listId
+    }
+    if (state.editingId) {
+      await invoke('thingsMutate', { action: 'update', id: state.editingId, ...payload })
+    } else {
+      await invoke('thingsMutate', { action: 'create', ...payload })
+    }
+    closeComposer()
+    await refresh(false)
+  }
+
+  function renderSwatches() {
+    const box = document.getElementById('listSwatches')
+    box.innerHTML = SWATCHES.map(
+      (c) => `<button type="button" class="swatch ${c === state.newListColor ? 'active' : ''}" data-color="${c}" style="background:${c}"></button>`
+    ).join('')
+    box.querySelectorAll('[data-color]').forEach((b) => {
+      b.addEventListener('click', () => {
+        state.newListColor = b.getAttribute('data-color')
+        renderSwatches()
+      })
+    })
+  }
+
+  function bindEvents() {
+    document.getElementById('btnSync').addEventListener('click', () => runSync(false))
+    document.getElementById('fabNew').addEventListener('click', () => openComposer(null))
+    document.getElementById('btnCancel').addEventListener('click', closeComposer)
+    document.getElementById('btnSubmit').addEventListener('click', submitComposer)
+    document.getElementById('btnDelete').addEventListener('click', async () => {
+      if (!state.editingId) return
+      await invoke('thingsMutate', { action: 'delete', id: state.editingId })
+      closeComposer()
+      await refresh(false)
+    })
+
+    document.getElementById('fTitle').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault()
+        submitComposer()
+      } else if (e.key === 'Escape') {
+        closeComposer()
+      }
+    })
+
+    document.querySelectorAll('[data-date-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = btn.getAttribute('data-date-preset')
+        const dateEl = document.getElementById('fDate')
+        if (p === 'today') dateEl.value = state.today
+        else if (p === 'tomorrow') dateEl.value = addDays(state.today, 1)
+        else if (p === 'week') dateEl.value = state.weekEnd
+        highlightDatePresets()
+      })
+    })
+    document.getElementById('fDate').addEventListener('change', highlightDatePresets)
+    document.getElementById('btnClearTime').addEventListener('click', () => {
+      document.getElementById('fTime').value = ''
+    })
+
+    document.getElementById('btnCompleted').addEventListener('click', async () => {
+      state.includeCompleted = !state.includeCompleted
+      await refresh(false)
+    })
+    document.getElementById('btnLayout').addEventListener('click', () => {
+      state.listMode = !state.listMode
+      render()
+    })
+    document.getElementById('btnSearch').addEventListener('click', () => {
+      const inp = document.getElementById('searchInput')
+      const open = inp.style.display !== 'none'
+      inp.style.display = open ? 'none' : 'block'
+      if (!open) inp.focus()
+      else {
+        inp.value = ''
+        state.query = ''
+        refresh(false)
+      }
+    })
+    let searchTimer = null
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      state.query = e.target.value.trim()
+      clearTimeout(searchTimer)
+      searchTimer = setTimeout(() => refresh(false), 180)
+    })
+
+    document.getElementById('btnCancelList').addEventListener('click', () => {
+      document.getElementById('listPopover').style.display = 'none'
+    })
+    document.getElementById('btnCreateList').addEventListener('click', async () => {
+      const name = document.getElementById('newListName').value.trim()
+      if (!name) return
+      await invoke('thingsMutate', { action: 'createList', title: name, color: state.newListColor })
+      document.getElementById('newListName').value = ''
+      document.getElementById('listPopover').style.display = 'none'
+      await refresh(false)
+    })
+
+    // 三栏拖拽排期
+    document.querySelectorAll('.col[data-bucket]').forEach((col) => {
+      const bucket = col.getAttribute('data-bucket')
+      col.addEventListener('dragover', (e) => {
+        e.preventDefault()
+        col.classList.add('drag-over')
+      })
+      col.addEventListener('dragleave', () => col.classList.remove('drag-over'))
+      col.addEventListener('drop', async (e) => {
+        e.preventDefault()
+        col.classList.remove('drag-over')
+        const id = state.dragId || e.dataTransfer.getData('text/plain')
+        if (!id) return
+        await invoke('thingsMutate', { action: 'moveBucket', id, bucket })
+        await refresh(false)
+      })
+    })
+
+    // 快捷键：N 打开新建，Esc 关闭弹层
+    window.addEventListener('keydown', (e) => {
+      const tag = document.activeElement && document.activeElement.tagName
+      const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
+      if (e.key === 'Escape') {
+        if (document.getElementById('listPopover').style.display !== 'none') {
+          document.getElementById('listPopover').style.display = 'none'
+        } else if (state.composerOpen) {
+          closeComposer()
+        }
+        return
+      }
+      if (!inInput && (e.key === 'n' || e.key === 'N') && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault()
+        openComposer(null)
+      }
+    })
+  }
+
+  async function bootstrap() {
+    bindEvents()
+    await refresh(true)
+    // 启动静默尝试一次增量同步（权限未授或非 macOS 静默忽略）
+    void runSync(true)
+  }
+})()
+</script>
+</body>
+</html>

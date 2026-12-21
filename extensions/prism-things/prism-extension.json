@@ -1,0 +1,96 @@
+{
+  "manifestVersion": 1,
+  "name": "prism-things",
+  "version": "1.0.0",
+  "displayName": "提醒事项 (Things)",
+  "description": "三栏时间地平线（稍后/本周/今天）个人提醒事项与 Agent 协同待办工具，主空间可读文件落盘并支持 macOS Apple 提醒事项双向同步与今日日历日程避让。",
+  "author": "Prism Studio",
+  "industry": ["个人效率", "通用"],
+  "entry": "main.js",
+  "dataDir": "Things",
+  "skill": "SKILL.md",
+  "ui": {
+    "entry": "ui/index.html",
+    "title": "提醒事项",
+    "icon": "check-square",
+    "placements": ["floating", "tab"],
+    "shortcut": "Mod+Shift+T",
+    "defaultSize": { "width": 1060, "height": 680 }
+  },
+  "permissions": ["storage", "vault:data", "system:reminders", "system:calendar"],
+  "tools": [
+    {
+      "name": "thingsQuery",
+      "title": "查询提醒事项",
+      "description": "按时间桶、清单、关键词查待办，可选附带今日系统日历日程与同步状态。",
+      "write": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "enum": ["all", "today", "week", "later", "overdue"],
+            "description": "时间桶过滤（缺省 all）"
+          },
+          "listId": { "type": "string", "description": "按清单 ID 或名称过滤" },
+          "query": { "type": "string", "description": "标题或备注关键词" },
+          "includeCompleted": { "type": "boolean", "description": "是否包含已完成项（缺省 false）" },
+          "includeCalendar": { "type": "boolean", "description": "是否附带今日系统日历日程（缺省 false）" }
+        }
+      }
+    },
+    {
+      "name": "thingsMutate",
+      "title": "管理提醒事项",
+      "description": "创建/批量创建、修改、完成、跨栏移动或删除提醒事项与清单，自动写主空间文件并同步系统。",
+      "write": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["create", "batchCreate", "update", "complete", "moveBucket", "delete", "createList"],
+            "description": "操作类型"
+          },
+          "id": { "type": "string", "description": "目标提醒 ID（update/complete/moveBucket/delete 必填）" },
+          "title": { "type": "string", "description": "提醒标题或清单名称" },
+          "notes": { "type": "string", "description": "备注正文（纯文本，可多行）" },
+          "dueDate": { "type": "string", "description": "截止日期 YYYY-MM-DD（空串清除）" },
+          "remindAt": { "type": "string", "description": "具体提醒 ISO 时间或 HH:MM（空串清除）" },
+          "bucket": {
+            "type": "string",
+            "enum": ["today", "week", "later"],
+            "description": "目标时间桶（稍后/本周/今天）"
+          },
+          "listId": { "type": "string", "description": "清单 ID 或清单名称（如 Personal / Work）" },
+          "color": { "type": "string", "description": "新建清单颜色（#RRGGBB）" },
+          "completed": { "type": "boolean", "description": "完成状态（complete 动作使用，缺省 true）" },
+          "priority": { "type": "number", "description": "优先级 0 无 / 1 高 / 5 中 / 9 低" },
+          "spaceRef": { "type": "string", "description": "关联的 Prism 空间相对路径" },
+          "items": {
+            "type": "array",
+            "description": "batchCreate 批量待办列表（每项含 title/notes/dueDate/remindAt/bucket/listId）",
+            "items": { "type": "object" }
+          }
+        },
+        "required": ["action"]
+      }
+    },
+    {
+      "name": "thingsSync",
+      "title": "同步系统提醒与日历",
+      "description": "触发与 macOS Apple 提醒事项双向增量同步并刷新今日日历，或查看同步状态。",
+      "write": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": ["sync", "status", "calendar"],
+            "description": "sync 双向同步（缺省）/ status 查状态 / calendar 仅刷今日日历"
+          }
+        }
+      }
+    }
+  ]
+}

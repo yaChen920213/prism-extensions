@@ -1,0 +1,835 @@
+/**
+ * Prism Things 扩展主逻辑（运行于 Chromium 沙箱，仅通过 globalThis.prism 宿主 API 通信）。
+ * - 混合双层存储：业务真源落主空间 Vault（Things/tasks.json + 人类可读 Things/Things.md），
+ *   同步游标与外部映射表存 prism.storage（绝不污染手机提醒事项备注正文）。
+ * - 三栏时间地平线：today（逾期或今日） / week（本周内） / later（稍后/待办池）。
+ * - 跨设备同步：Phase 1 接入 macOS 原生 Apple EventKit 双向增量同步 + 今日日历只读；预留 Adapter 扩展点。
+ */
+const prism = globalThis.prism
+
+const TASKS_FILE = 'tasks.json'
+const MARKDOWN_FILE = 'Things.md'
+const STORAGE_FALLBACK_KEY = 'things_data_v1'
+const SYNC_META_KEY = 'things_sync_meta_v1'
+const CALENDAR_CACHE_KEY = 'things_calendar_today_v1'
+const TOMBSTONE_TTL_MS = 30 * 24 * 60 * 60 * 1000
+
+const DEFAULT_LISTS = [
+  { id: 'list-personal', title: 'Personal', color: '#22c55e', externalId: null },
+  { id: 'list-work', title: 'Work', color: '#3b82f6', externalId: null }
+]
+
+// ---- 日期与时间桶纯函数 ----
+
+function pad2(n) {
+  return String(n).padStart(2, '0')
+}
+
+function formatDateLocal(d) {
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+}
+
+function todayDateStr(now = new Date()) {
+  return formatDateLocal(now)
+}
+
+function endOfThisWeekStr(now = new Date()) {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const dow = d.getDay() // 0=Sun..6=Sat
+  const daysToSun = dow === 0 ? 0 : 7 - dow
+  d.setDate(d.getDate() + daysToSun)
+  return formatDateLocal(d)
+}
+
+function addDaysStr(baseStr, delta) {
+  const parts = baseStr.split('-').map(Number)
+  const d = new Date(parts[0], parts[1] - 1, parts[2] + delta)
+  return formatDateLocal(d)
+}
+
+function normalizeDateStr(raw) {
+  if (raw === null || raw === '') return null
+  if (typeof raw !== 'string') return undefined
+  const s = raw.trim()
+  if (!s) return null
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s
+  const parsed = new Date(s)
+  if (!Number.isNaN(parsed.getTime())) return formatDateLocal(parsed)
+  return undefined
+}
+
+function normalizeRemindAt(raw, fallbackDate) {
+  if (raw === null || raw === '') return null
+  if (typeof raw !== 'string') return undefined
+  const s = raw.trim()
+  if (!s) return null
+  if (/^\d{1,2}:\d{2}$/.test(s)) {
+    const [hh, mm] = s.split(':').map(Number)
+    const base = fallbackDate || todayDateStr()
+    const [y, m, d] = base.split('-').map(Number)
+    const dt = new Date(y, m - 1, d, hh, mm, 0, 0)
+    return Number.isNaN(dt.getTime()) ? undefined : dt.toISOString()
+  }
+  const dt = new Date(s)
+  return Number.isNaN(dt.getTime()) ? undefined : dt.toISOString()
+}
+
+function deriveBucket(item, now = new Date()) {
+  const today = todayDateStr(now)
+  const weekEnd = endOfThisWeekStr(now)
+  if (item.dueDate) {
+    if (item.dueDate <= today) return 'today'
+    if (item.dueDate <= weekEnd) return 'week'
+    return item.manualBucket === 'today' || item.manualBucket === 'week' ? item.manualBucket : 'later'
+  }
+  if (item.manualBucket === 'today' || item.manualBucket === 'week') return item.manualBucket
+  return 'later'
+}
+
+function isItemOverdue(item, now = new Date()) {
+  if (item.completed) return false
+  if (item.remindAt) {
+    const t = Date.parse(item.remindAt)
+    if (!Number.isNaN(t) && t < now.getTime()) return true
+  }
+  if (item.dueDate && item.dueDate < todayDateStr(now)) return true
+  return false
+}
+
+function uid(prefix = 'th') {
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
+}
+
+function syncHashOf(item) {
+  return JSON.stringify([
+    item.title || '',
+    item.notes || '',
+    item.dueDate || '',
+    item.remindAt || '',
+    Boolean(item.completed),
+    item.priority || 0,
+    item.listId || '',
+    item.spaceRef || ''
+  ])
+}
+
+// ---- 双层持久化（Vault 可读真源 + Storage 同步元数据） ----
+
+function emptyStore() {
+  return {
+    version: 1,
+    lists: DEFAULT_LISTS.map((l) => ({ ...l })),
+    items: [],
+    updatedAt: new Date().toISOString()
+  }
+}
+
+async function loadData() {
+  try {
+    const res = await prism.vault.read(TASKS_FILE)
+    if (res && res.ok && res.exists && typeof res.content === 'string' && res.content.trim()) {
+      const parsed = JSON.parse(res.content)
+      if (parsed && Array.isArray(parsed.items)) {
+        if (!Array.isArray(parsed.lists) || parsed.lists.length === 0) {
+          parsed.lists = DEFAULT_LISTS.map((l) => ({ ...l }))
+        }
+        return { data: parsed, storageKind: 'vault' }
+      }
+    }
+  } catch {
+    /* 无可写 Vault 或首次初始化，回退 storage */
+  }
+  try {
+    const cached = await prism.storage.get(STORAGE_FALLBACK_KEY)
+    if (cached && Array.isArray(cached.items)) {
+      if (!Array.isArray(cached.lists) || cached.lists.length === 0) {
+        cached.lists = DEFAULT_LISTS.map((l) => ({ ...l }))
+      }
+      return { data: cached, storageKind: 'storage' }
+    }
+  } catch {
+    /* ignore */
+  }
+  return { data: emptyStore(), storageKind: 'vault' }
+}
+
+function renderThingsMarkdown(data) {
+  const now = new Date()
+  const listById = new Map(data.lists.map((l) => [l.id, l]))
+  const active = data.items.filter((it) => !it.completed)
+  const completed = data.items
+    .filter((it) => it.completed)
+    .sort((a, b) => (b.completedAt || b.updatedAt || '').localeCompare(a.completedAt || a.updatedAt || ''))
+    .slice(0, 20)
+
+  const buckets = { today: [], week: [], later: [] }
+  for (const it of active) {
+    buckets[deriveBucket(it, now)].push(it)
+  }
+
+  const fmtItem = (it) => {
+    const check = it.completed ? 'x' : ' '
+    const tags = []
+    const list = it.listId ? listById.get(it.listId) : null
+    if (list) tags.push(`#${list.title}`)
+    if (it.dueDate) tags.push(`📅 ${it.dueDate}`)
+    if (it.remindAt) {
+      const dt = new Date(it.remindAt)
+      if (!Number.isNaN(dt.getTime())) tags.push(`⏰ ${pad2(dt.getHours())}:${pad2(dt.getMinutes())}`)
+    }
+    if (it.spaceRef) tags.push(`[[${it.spaceRef}]]`)
+    const suffix = tags.length > 0 ? `  ${tags.join(' ')}` : ''
+    const lines = [`- [${check}] ${it.title}${suffix}`]
+    if (it.notes) {
+      for (const line of String(it.notes).split('\n').slice(0, 6)) {
+        if (line.trim()) lines.push(`  > ${line}`)
+      }
+    }
+    return lines.join('\n')
+  }
+
+  const section = (title, arr) => {
+    if (arr.length === 0) return `## ${title}\n\n_暂无事项_\n`
+    return `## ${title} (${arr.length})\n\n${arr.map(fmtItem).join('\n')}\n`
+  }
+
+  return [
+    '# Things 提醒事项',
+    '',
+    `> 自动生成自 Prism Things（${formatDateLocal(now)} ${pad2(now.getHours())}:${pad2(now.getMinutes())}），结构化真源位于 \`tasks.json\`。`,
+    '',
+    section('今天', buckets.today),
+    section('本周', buckets.week),
+    section('稍后', buckets.later),
+    completed.length > 0 ? section('最近完成', completed) : ''
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+
+async function saveData(data) {
+  data.updatedAt = new Date().toISOString()
+  let savedToVault = false
+  try {
+    const r1 = await prism.vault.write(TASKS_FILE, JSON.stringify(data, null, 2))
+    if (r1 && r1.ok) {
+      savedToVault = true
+      await prism.vault.write(MARKDOWN_FILE, renderThingsMarkdown(data)).catch(() => undefined)
+    }
+  } catch {
+    /* 写 Vault 失败回退 storage */
+  }
+  if (!savedToVault) {
+    await prism.storage.set(STORAGE_FALLBACK_KEY, data)
+  }
+  return { savedToVault }
+}
+
+async function loadSyncMeta() {
+  try {
+    const meta = await prism.storage.get(SYNC_META_KEY)
+    if (meta && typeof meta === 'object') {
+      return {
+        externalMap: meta.externalMap || {},
+        listExternalMap: meta.listExternalMap || {},
+        tombstones: Array.isArray(meta.tombstones) ? meta.tombstones : [],
+        lastSyncAt: meta.lastSyncAt || null,
+        lastSyncSummary: meta.lastSyncSummary || null,
+        lastError: meta.lastError || null
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  return {
+    externalMap: {},
+    listExternalMap: {},
+    tombstones: [],
+    lastSyncAt: null,
+    lastSyncSummary: null,
+    lastError: null
+  }
+}
+
+async function saveSyncMeta(meta) {
+  const cutoff = Date.now() - TOMBSTONE_TTL_MS
+  meta.tombstones = (meta.tombstones || []).filter((t) => t && t.deletedAt >= cutoff).slice(-500)
+  await prism.storage.set(SYNC_META_KEY, meta)
+}
+
+function resolveListId(data, listRef) {
+  if (listRef === null || listRef === '') return null
+  if (!listRef) return undefined
+  const s = String(listRef).trim()
+  const byId = data.lists.find((l) => l.id === s || l.externalId === s)
+  if (byId) return byId.id
+  const byTitle = data.lists.find((l) => l.title.toLowerCase() === s.toLowerCase())
+  if (byTitle) return byTitle.id
+  return undefined
+}
+
+// ---- Apple EventKit 同步适配器（SyncAdapter 抽象） ----
+
+async function pushSingleItemToApple(data, meta, item) {
+  try {
+    const status = await prism.reminders.status()
+    if (!status || !status.supported || status.remindersAuth === 'denied' || status.remindersAuth === 'restricted') {
+      return
+    }
+    const mapping = meta.externalMap[item.id]
+    const listObj = item.listId ? data.lists.find((l) => l.id === item.listId) : null
+    const payload = {
+      ...(mapping && mapping.externalId ? { id: mapping.externalId } : {}),
+      title: item.title,
+      notes: item.notes || '',
+      ...(listObj && listObj.externalId ? { listId: listObj.externalId } : listObj ? { listId: listObj.title } : {}),
+      dueDate: item.dueDate || null,
+      remindAt: item.remindAt || null,
+      completed: Boolean(item.completed),
+      priority: item.priority || 0,
+      url: item.spaceRef ? `prism://space/${encodeURI(item.spaceRef)}` : null
+    }
+    const res = await prism.reminders.upsert(payload)
+    if (res && res.ok && res.reminder && res.reminder.id) {
+      meta.externalMap[item.id] = {
+        externalId: res.reminder.id,
+        lastHash: syncHashOf(item),
+        lastSyncedAt: new Date().toISOString()
+      }
+      await saveSyncMeta(meta)
+    }
+  } catch {
+    /* 异步回写失败不阻断本地保存，留待下次增量同步补偿 */
+  }
+}
+
+async function deleteSingleItemFromApple(meta, localId) {
+  const mapping = meta.externalMap[localId]
+  if (!mapping || !mapping.externalId) return
+  meta.tombstones.push({ externalId: mapping.externalId, deletedAt: Date.now() })
+  delete meta.externalMap[localId]
+  await saveSyncMeta(meta)
+  try {
+    await prism.reminders.remove(mapping.externalId)
+  } catch {
+    /* 留墓碑下次同步补删 */
+  }
+}
+
+async function fetchTodayCalendarEvents() {
+  try {
+    const now = new Date()
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0)
+    const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59)
+    const res = await prism.calendar.events(start.toISOString(), end.toISOString())
+    if (res && res.ok && Array.isArray(res.events)) {
+      const payload = { date: todayDateStr(now), fetchedAt: new Date().toISOString(), events: res.events }
+      await prism.storage.set(CALENDAR_CACHE_KEY, payload).catch(() => undefined)
+      return { ok: true, events: res.events }
+    }
+    return { ok: false, events: [], error: res && res.error ? res.error : '日历暂不可用' }
+  } catch (err) {
+    return { ok: false, events: [], error: err instanceof Error ? err.message : String(err) }
+  }
+}
+
+async function getCachedTodayCalendar() {
+  try {
+    const cached = await prism.storage.get(CALENDAR_CACHE_KEY)
+    if (cached && cached.date === todayDateStr() && Array.isArray(cached.events)) {
+      return cached.events
+    }
+  } catch {
+    /* ignore */
+  }
+  return []
+}
+
+async function syncWithAppleReminders() {
+  const status = await prism.reminders.status().catch((err) => ({
+    ok: false,
+    supported: false,
+    error: err instanceof Error ? err.message : String(err)
+  }))
+
+  const meta = await loadSyncMeta()
+  if (!status || !status.supported) {
+    return {
+      ok: false,
+      supported: false,
+      status,
+      note: '当前平台不支持 macOS EventKit，已运行在主空间本地文件模式。'
+    }
+  }
+
+  const listsRes = await prism.reminders.lists()
+  if (!listsRes || !listsRes.ok) {
+    meta.lastError = listsRes && listsRes.error ? listsRes.error : '无法读取系统提醒清单'
+    await saveSyncMeta(meta)
+    return { ok: false, supported: true, status, code: listsRes && listsRes.code, error: meta.lastError }
+  }
+
+  const remRes = await prism.reminders.list({ includeCompleted: true })
+  if (!remRes || !remRes.ok) {
+    meta.lastError = remRes && remRes.error ? remRes.error : '无法读取系统提醒事项'
+    await saveSyncMeta(meta)
+    return { ok: false, supported: true, status, code: remRes && remRes.code, error: meta.lastError }
+  }
+
+  const { data } = await loadData()
+  const stats = { pulled: 0, pushed: 0, updatedFromRemote: 0, updatedToRemote: 0, deletedRemote: 0, listsMerged: 0 }
+
+  // 1. 合并清单（系统清单为主，按 externalId 或同名匹配）
+  const remoteLists = Array.isArray(listsRes.lists) ? listsRes.lists : []
+  const remoteListById = new Map(remoteLists.map((l) => [l.id, l]))
+  for (const rl of remoteLists) {
+    let local = data.lists.find((l) => l.externalId === rl.id || l.title.toLowerCase() === rl.title.toLowerCase())
+    if (!local) {
+      local = {
+        id: uid('list'),
+        title: rl.title,
+        color: rl.color || '#3b82f6',
+        externalId: rl.id
+      }
+      data.lists.push(local)
+      stats.listsMerged += 1
+    } else {
+      local.externalId = rl.id
+      local.title = rl.title
+      if (rl.color) local.color = rl.color
+    }
+    meta.listExternalMap[local.id] = rl.id
+  }
+
+  // 如果本地保留的默认空清单在系统不存在，且系统已有真实清单，保留有任务的清单，不强推空默认清单
+  const usedListIds = new Set(data.items.map((i) => i.listId).filter(Boolean))
+  if (remoteLists.length > 0) {
+    data.lists = data.lists.filter((l) => l.externalId || usedListIds.has(l.id))
+  }
+
+  // 2. 清理本地墓碑（先在系统侧补删）
+  const tombstoneSet = new Set((meta.tombstones || []).map((t) => t.externalId))
+  const remoteItems = Array.isArray(remRes.reminders) ? remRes.reminders : []
+  const remoteById = new Map()
+  for (const r of remoteItems) {
+    if (tombstoneSet.has(r.id)) {
+      await prism.reminders.remove(r.id).catch(() => undefined)
+      stats.deletedRemote += 1
+      continue
+    }
+    remoteById.set(r.id, r)
+  }
+
+  // 反查表：externalId → localId
+  const localIdByExternal = new Map()
+  for (const [lid, entry] of Object.entries(meta.externalMap)) {
+    if (entry && entry.externalId) localIdByExternal.set(entry.externalId, lid)
+  }
+
+  const localById = new Map(data.items.map((it) => [it.id, it]))
+
+  // 3. 远端 → 本地（新增或更新）
+  for (const r of remoteById.values()) {
+    const matchedList = data.lists.find((l) => l.externalId === r.listId)
+    const spaceRef =
+      typeof r.url === 'string' && r.url.startsWith('prism://space/')
+        ? decodeURI(r.url.slice('prism://space/'.length))
+        : undefined
+    const mappedLocalId = localIdByExternal.get(r.id)
+    const local = mappedLocalId ? localById.get(mappedLocalId) : null
+
+    if (!local) {
+      const created = {
+        id: uid('th'),
+        title: r.title || '(无标题)',
+        notes: r.notes || '',
+        dueDate: r.dueDate || null,
+        remindAt: r.remindAt || null,
+        manualBucket: null,
+        listId: matchedList ? matchedList.id : null,
+        completed: Boolean(r.completed),
+        completedAt: r.completedAt || null,
+        priority: r.priority || 0,
+        ...(spaceRef ? { spaceRef } : {}),
+        createdAt: r.lastModified || new Date().toISOString(),
+        updatedAt: r.lastModified || new Date().toISOString()
+      }
+      data.items.push(created)
+      localById.set(created.id, created)
+      meta.externalMap[created.id] = {
+        externalId: r.id,
+        lastHash: syncHashOf(created),
+        lastSyncedAt: new Date().toISOString()
+      }
+      stats.pulled += 1
+      continue
+    }
+
+    const remoteAsLocal = {
+      ...local,
+      title: r.title || local.title,
+      notes: r.notes || '',
+      dueDate: r.dueDate || null,
+      remindAt: r.remindAt || null,
+      listId: matchedList ? matchedList.id : local.listId,
+      completed: Boolean(r.completed),
+      completedAt: r.completedAt || (r.completed ? local.completedAt || new Date().toISOString() : null),
+      priority: r.priority || 0,
+      ...(spaceRef ? { spaceRef } : {})
+    }
+
+    const prevHash = meta.externalMap[local.id]?.lastHash || ''
+    const localHash = syncHashOf(local)
+    const remoteHash = syncHashOf(remoteAsLocal)
+
+    if (localHash === remoteHash) {
+      meta.externalMap[local.id].lastHash = localHash
+      meta.externalMap[local.id].lastSyncedAt = new Date().toISOString()
+    } else if (localHash === prevHash && remoteHash !== prevHash) {
+      // 仅远端修改 → 拉取到本地
+      Object.assign(local, remoteAsLocal, { updatedAt: r.lastModified || new Date().toISOString() })
+      meta.externalMap[local.id].lastHash = remoteHash
+      meta.externalMap[local.id].lastSyncedAt = new Date().toISOString()
+      stats.updatedFromRemote += 1
+    } else if (localHash !== prevHash && remoteHash === prevHash) {
+      // 仅本地修改 → 推送到远端
+      await pushSingleItemToApple(data, meta, local)
+      stats.updatedToRemote += 1
+    } else {
+      // 双端都改 → 按时间戳 Last-Write-Wins
+      const localTs = Date.parse(local.updatedAt || '') || 0
+      const remoteTs = Date.parse(r.lastModified || '') || 0
+      if (remoteTs > localTs) {
+        Object.assign(local, remoteAsLocal, { updatedAt: r.lastModified || new Date().toISOString() })
+        meta.externalMap[local.id].lastHash = remoteHash
+        meta.externalMap[local.id].lastSyncedAt = new Date().toISOString()
+        stats.updatedFromRemote += 1
+      } else {
+        await pushSingleItemToApple(data, meta, local)
+        stats.updatedToRemote += 1
+      }
+    }
+  }
+
+  // 4. 本地新增推送 + 远端已删清理
+  const surviving = []
+  for (const item of data.items) {
+    const mapping = meta.externalMap[item.id]
+    if (!mapping || !mapping.externalId) {
+      if (!item.completed) {
+        await pushSingleItemToApple(data, meta, item)
+        stats.pushed += 1
+      }
+      surviving.push(item)
+      continue
+    }
+    if (!remoteById.has(mapping.externalId)) {
+      // 远端消失：若是旧完成项（14天外未拉回）保留本地，否则视为在手机上被删除
+      if (item.completed) {
+        surviving.push(item)
+      } else {
+        delete meta.externalMap[item.id]
+      }
+      continue
+    }
+    surviving.push(item)
+  }
+  data.items = surviving
+
+  await saveData(data)
+  const cal = await fetchTodayCalendarEvents()
+
+  meta.lastSyncAt = new Date().toISOString()
+  meta.lastError = null
+  meta.lastSyncSummary = stats
+  await saveSyncMeta(meta)
+
+  return {
+    ok: true,
+    supported: true,
+    stats,
+    totalItems: data.items.filter((i) => !i.completed).length,
+    listsCount: data.lists.length,
+    calendarEvents: cal.events || [],
+    lastSyncAt: meta.lastSyncAt
+  }
+}
+
+// ---- 工具处理器注册 ----
+
+function enrichItem(item, listById, now = new Date()) {
+  const list = item.listId ? listById.get(item.listId) : null
+  const bucket = deriveBucket(item, now)
+  const overdue = isItemOverdue(item, now)
+  return {
+    ...item,
+    bucket,
+    overdue,
+    listTitle: list ? list.title : null,
+    listColor: list ? list.color : null
+  }
+}
+
+prism.tools.handle('thingsQuery', async (args = {}) => {
+  const { data, storageKind } = await loadData()
+  const meta = await loadSyncMeta()
+  const now = new Date()
+  const listById = new Map(data.lists.map((l) => [l.id, l]))
+
+  const bucketFilter = typeof args.bucket === 'string' ? args.bucket : 'all'
+  const includeCompleted = args.includeCompleted === true
+  const query = typeof args.query === 'string' ? args.query.trim().toLowerCase() : ''
+  const targetListId = args.listId ? resolveListId(data, args.listId) : undefined
+
+  const enrichedAll = data.items.map((it) => enrichItem(it, listById, now))
+  const filtered = enrichedAll.filter((it) => {
+    if (!includeCompleted && it.completed) return false
+    if (targetListId && it.listId !== targetListId) return false
+    if (query) {
+      const hay = `${it.title} ${it.notes || ''} ${it.listTitle || ''}`.toLowerCase()
+      if (!hay.includes(query)) return false
+    }
+    if (bucketFilter === 'overdue') return it.overdue
+    if (bucketFilter === 'today' || bucketFilter === 'week' || bucketFilter === 'later') {
+      return it.bucket === bucketFilter
+    }
+    return true
+  })
+
+  // 排序：未完成在前 → 逾期/有提醒时间在前 → 最近更新在前
+  filtered.sort((a, b) => {
+    if (a.completed !== b.completed) return a.completed ? 1 : -1
+    if (a.overdue !== b.overdue) return a.overdue ? -1 : 1
+    const ra = a.remindAt || a.dueDate || '9999'
+    const rb = b.remindAt || b.dueDate || '9999'
+    if (ra !== rb) return ra.localeCompare(rb)
+    return (b.updatedAt || '').localeCompare(a.updatedAt || '')
+  })
+
+  const activeItems = enrichedAll.filter((i) => !i.completed)
+  const counts = {
+    today: activeItems.filter((i) => i.bucket === 'today').length,
+    week: activeItems.filter((i) => i.bucket === 'week').length,
+    later: activeItems.filter((i) => i.bucket === 'later').length,
+    overdue: activeItems.filter((i) => i.overdue).length,
+    completed: enrichedAll.filter((i) => i.completed).length
+  }
+
+  let calendarEvents = await getCachedTodayCalendar()
+  if (args.includeCalendar === true) {
+    const cal = await fetchTodayCalendarEvents()
+    if (cal.ok) calendarEvents = cal.events
+  }
+
+  return {
+    today: todayDateStr(now),
+    weekEnd: endOfThisWeekStr(now),
+    storageKind,
+    counts,
+    lists: data.lists,
+    items: filtered,
+    calendarEvents,
+    sync: {
+      lastSyncAt: meta.lastSyncAt,
+      lastError: meta.lastError,
+      lastSummary: meta.lastSyncSummary
+    }
+  }
+})
+
+prism.tools.handle('thingsMutate', async (args = {}) => {
+  const action = String(args.action || '')
+  const { data } = await loadData()
+  const meta = await loadSyncMeta()
+  const now = new Date()
+  const listById = new Map(data.lists.map((l) => [l.id, l]))
+
+  const buildNewItem = (src) => {
+    const title = typeof src.title === 'string' ? src.title.trim() : ''
+    if (!title) throw new Error('提醒标题不能为空')
+    let dueDate = normalizeDateStr(src.dueDate)
+    if (dueDate === undefined) dueDate = null
+    const manualBucket =
+      src.bucket === 'today' || src.bucket === 'week' || src.bucket === 'later' ? src.bucket : null
+    if (!dueDate && manualBucket === 'today') {
+      dueDate = todayDateStr(now)
+    }
+    let remindAt = normalizeRemindAt(src.remindAt, dueDate || todayDateStr(now))
+    if (remindAt === undefined) remindAt = null
+    if (remindAt && !dueDate) {
+      dueDate = formatDateLocal(new Date(remindAt))
+    }
+    const listId = resolveListId(data, src.listId) ?? null
+    const stamp = new Date().toISOString()
+    return {
+      id: uid('th'),
+      title,
+      notes: typeof src.notes === 'string' ? src.notes.trim() : '',
+      dueDate,
+      remindAt,
+      manualBucket,
+      listId,
+      completed: false,
+      completedAt: null,
+      priority: typeof src.priority === 'number' ? src.priority : 0,
+      ...(typeof src.spaceRef === 'string' && src.spaceRef.trim() ? { spaceRef: src.spaceRef.trim() } : {}),
+      createdAt: stamp,
+      updatedAt: stamp
+    }
+  }
+
+  if (action === 'create') {
+    const item = buildNewItem(args)
+    data.items.unshift(item)
+    await saveData(data)
+    await pushSingleItemToApple(data, meta, item)
+    return { ok: true, action: 'created', item: enrichItem(item, listById, now) }
+  }
+
+  if (action === 'batchCreate') {
+    const rawItems = Array.isArray(args.items) ? args.items.slice(0, 50) : []
+    if (rawItems.length === 0) throw new Error('batchCreate 需要非空 items 数组')
+    const created = []
+    for (const raw of rawItems) {
+      const item = buildNewItem(raw)
+      data.items.unshift(item)
+      created.push(item)
+    }
+    await saveData(data)
+    for (const item of created) {
+      await pushSingleItemToApple(data, meta, item)
+    }
+    return { ok: true, action: 'batchCreated', count: created.length, items: created.map((i) => enrichItem(i, listById, now)) }
+  }
+
+  if (action === 'createList') {
+    const title = typeof args.title === 'string' ? args.title.trim() : ''
+    if (!title) throw new Error('清单名称不能为空')
+    const existing = data.lists.find((l) => l.title.toLowerCase() === title.toLowerCase())
+    if (existing) return { ok: true, action: 'existingList', list: existing }
+    const color = typeof args.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(args.color) ? args.color : '#3b82f6'
+    let externalId = null
+    try {
+      const r = await prism.reminders.createList(title, color)
+      if (r && r.ok && r.list && r.list.id) externalId = r.list.id
+    } catch {
+      /* 离线或非 macOS 仅本地建清单 */
+    }
+    const list = { id: uid('list'), title, color, externalId }
+    data.lists.push(list)
+    await saveData(data)
+    return { ok: true, action: 'createdList', list }
+  }
+
+  const id = typeof args.id === 'string' ? args.id.trim() : ''
+  if (!id) throw new Error(`${action} 需要提供 id`)
+  const idx = data.items.findIndex((it) => it.id === id)
+  if (idx === -1) throw new Error(`未找到提醒事项：${id}`)
+  const item = data.items[idx]
+
+  if (action === 'update') {
+    if (typeof args.title === 'string' && args.title.trim()) item.title = args.title.trim()
+    if (typeof args.notes === 'string') item.notes = args.notes.trim()
+    if ('dueDate' in args) {
+      const nd = normalizeDateStr(args.dueDate)
+      if (nd !== undefined) item.dueDate = nd
+    }
+    if ('remindAt' in args) {
+      const nr = normalizeRemindAt(args.remindAt, item.dueDate || todayDateStr(now))
+      if (nr !== undefined) {
+        item.remindAt = nr
+        if (nr && !item.dueDate) item.dueDate = formatDateLocal(new Date(nr))
+      }
+    }
+    if ('listId' in args) {
+      const resolved = resolveListId(data, args.listId)
+      if (resolved !== undefined) item.listId = resolved
+    }
+    if (args.bucket === 'today' || args.bucket === 'week' || args.bucket === 'later') {
+      item.manualBucket = args.bucket
+    }
+    if (typeof args.priority === 'number') item.priority = args.priority
+    if (typeof args.spaceRef === 'string') item.spaceRef = args.spaceRef.trim() || undefined
+    item.updatedAt = new Date().toISOString()
+    await saveData(data)
+    await pushSingleItemToApple(data, meta, item)
+    return { ok: true, action: 'updated', item: enrichItem(item, listById, now) }
+  }
+
+  if (action === 'complete') {
+    const completed = args.completed !== false
+    item.completed = completed
+    item.completedAt = completed ? new Date().toISOString() : null
+    item.updatedAt = new Date().toISOString()
+    await saveData(data)
+    const mapping = meta.externalMap[item.id]
+    if (mapping && mapping.externalId) {
+      await prism.reminders.complete(mapping.externalId, completed).catch(() => undefined)
+      mapping.lastHash = syncHashOf(item)
+      mapping.lastSyncedAt = new Date().toISOString()
+      await saveSyncMeta(meta)
+    } else {
+      await pushSingleItemToApple(data, meta, item)
+    }
+    return { ok: true, action: completed ? 'completed' : 'reopened', item: enrichItem(item, listById, now) }
+  }
+
+  if (action === 'moveBucket') {
+    const target = args.bucket
+    if (target !== 'today' && target !== 'week' && target !== 'later') {
+      throw new Error('moveBucket 需要 bucket 为 today / week / later')
+    }
+    const today = todayDateStr(now)
+    const weekEnd = endOfThisWeekStr(now)
+    item.manualBucket = target
+    if (target === 'today') {
+      item.dueDate = today
+    } else if (target === 'week') {
+      if (!item.dueDate || item.dueDate <= today || item.dueDate > weekEnd) {
+        const tomorrow = addDaysStr(today, 1)
+        item.dueDate = tomorrow <= weekEnd ? tomorrow : weekEnd
+      }
+    } else if (target === 'later') {
+      if (item.dueDate && item.dueDate <= weekEnd) {
+        item.dueDate = null
+        item.remindAt = null
+      }
+    }
+    item.updatedAt = new Date().toISOString()
+    await saveData(data)
+    await pushSingleItemToApple(data, meta, item)
+    return { ok: true, action: 'moved', item: enrichItem(item, listById, now) }
+  }
+
+  if (action === 'delete') {
+    data.items.splice(idx, 1)
+    await saveData(data)
+    await deleteSingleItemFromApple(meta, id)
+    return { ok: true, action: 'deleted', id }
+  }
+
+  throw new Error(`不支持的操作：${action}`)
+})
+
+prism.tools.handle('thingsSync', async (args = {}) => {
+  const mode = typeof args.mode === 'string' ? args.mode : 'sync'
+  if (mode === 'status') {
+    const status = await prism.reminders.status().catch(() => ({ ok: false, supported: false }))
+    const meta = await loadSyncMeta()
+    const vaultInfo = await prism.vault.info().catch(() => ({ available: false }))
+    return {
+      ok: true,
+      eventKit: status,
+      vault: vaultInfo,
+      lastSyncAt: meta.lastSyncAt,
+      lastError: meta.lastError,
+      lastSummary: meta.lastSyncSummary
+    }
+  }
+  if (mode === 'calendar') {
+    return fetchTodayCalendarEvents()
+  }
+  return syncWithAppleReminders()
+})
+
+prism.log('prism-things sandbox ready')
