@@ -1,7 +1,7 @@
 {
   "manifestVersion": 1,
   "name": "prism-things",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "displayName": "提醒事项 (Things)",
   "description": "三栏时间地平线 + 事件驱动哨兵（文件/网页/空间唤醒）+ 多模态拖入即捕获：主空间双向 Markdown/Bases/ICS 镜像、Apple 提醒与日历时间块双向同步、CalDAV 与 Agent 协同。",
   "author": "Prism Studio",

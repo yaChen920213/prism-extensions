@@ -160,11 +160,13 @@
   }
   .board.list-mode::-webkit-scrollbar { width: 5px; }
   .board.list-mode::-webkit-scrollbar-thumb { background: var(--prism-border); border-radius: 999px; }
-  .board.list-mode .col {
+  .board.list-mode .col,
+  .board.list-mode .col[data-bucket="done"] {
     border-right: none;
     padding: 12px 6px 4px;
     flex: none;
     min-width: 0;
+    max-width: none;
   }
   .board.list-mode .col-body {
     overflow-y: visible;
@@ -182,9 +184,11 @@
     transition: background 140ms ease;
   }
   .col[data-bucket="done"] {
-    flex: 0.85 0 220px;
-    min-width: 220px;
+    flex: 0.48 0 180px;
+    min-width: 180px;
+    max-width: 236px;
   }
+  .col[data-bucket="done"] .empty { cursor: default; }
   .col:last-child { border-right: none; }
   .col.drag-over { background: var(--prism-theme-soft); }
 
@@ -576,8 +580,8 @@
     position: absolute;
     right: 18px;
     top: 46px;
-    width: 344px;
-    max-height: calc(100% - 62px);
+    width: 372px;
+    max-height: calc(100% - 60px);
     overflow-y: auto;
     border-radius: 14px;
     background: var(--prism-panel);
@@ -1262,14 +1266,14 @@
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
           日期
         </span>
-        <div class="meta-controls">
-          <button type="button" class="chip-btn" data-date-preset="today">今天</button>
-          <button type="button" class="chip-btn" data-date-preset="tomorrow">明天</button>
-          <button type="button" class="chip-btn" data-date-preset="week">本周</button>
-          <button type="button" class="chip-btn" data-horizon-preset="month">本月</button>
-          <button type="button" class="chip-btn" data-horizon-preset="quarter">本季度</button>
-          <button type="button" class="chip-btn" data-horizon-preset="year">本年</button>
-          <button type="button" class="chip-btn" id="btnPickDate" title="选择精确日期">···</button>
+        <div class="meta-controls" style="gap:4px">
+          <button type="button" class="chip-btn" style="padding:0 7px" data-date-preset="today">今天</button>
+          <button type="button" class="chip-btn" style="padding:0 7px" data-date-preset="tomorrow">明天</button>
+          <button type="button" class="chip-btn" style="padding:0 7px" data-date-preset="week">本周</button>
+          <button type="button" class="chip-btn" style="padding:0 7px" data-horizon-preset="month">本月</button>
+          <button type="button" class="chip-btn" style="padding:0 7px" data-horizon-preset="quarter">本季</button>
+          <button type="button" class="chip-btn" style="padding:0 7px" data-horizon-preset="year">本年</button>
+          <button type="button" class="chip-btn" style="padding:0 6px" id="btnPickDate" title="选择精确日期">···</button>
         </div>
       </div>
       <div class="meta-row">
@@ -1938,7 +1942,7 @@
       const id = el.getAttribute('data-id')
       el.addEventListener('click', () => {
         const item = state.items.find((x) => x.id === id)
-        if (item) openComposer(item)
+        if (item) openComposer(item, el)
       })
       el.addEventListener('dragstart', (e) => {
         state.dragId = id
@@ -2091,7 +2095,9 @@
             ? list.map((x) => renderItemCard(x.item, x.folded)).join('')
             : isInlineOpen
               ? ''
-              : `<div class="empty" data-inline-trigger="${col.id}">${esc(col.empty)} · 点击输入</div>`) + inlineHtml
+              : isDone
+                ? `<div class="empty">${esc(col.empty)}</div>`
+                : `<div class="empty" data-inline-trigger="${col.id}">${esc(col.empty)}</div>`) + inlineHtml
         return `
           <section class="col" data-bucket="${col.id}">
             <div class="col-head">
@@ -2131,8 +2137,9 @@
             inlineExpand.addEventListener('click', (e) => {
               e.stopPropagation()
               const draftTitle = inlineInput ? inlineInput.value.trim() : ''
+              const rect = inlineExpand.getBoundingClientRect()
               state.inlineAddBucket = ''
-              openComposerForBucket(bucket, draftTitle)
+              openComposerForBucket(bucket, draftTitle, rect)
             })
           }
           if (inlineInput) {
@@ -2140,8 +2147,9 @@
               if (e.key === 'Enter' && e.shiftKey) {
                 e.preventDefault()
                 const draftTitle = inlineInput.value.trim()
+                const rect = inlineInput.getBoundingClientRect()
                 state.inlineAddBucket = ''
-                openComposerForBucket(bucket, draftTitle)
+                openComposerForBucket(bucket, draftTitle, rect)
               } else if (e.key === 'Enter' && !e.isComposing) {
                 e.preventDefault()
                 void commitInlineAdd(bucket, inlineInput.value, true)
@@ -2386,6 +2394,27 @@
     })
   }
 
+  function positionFloatingPop(pop, anchorEl, fallbackRight = 24) {
+    const shell = document.getElementById('app').getBoundingClientRect()
+    pop.style.right = 'auto'
+    pop.style.bottom = 'auto'
+    if (!anchorEl) {
+      pop.style.left = `${Math.max(12, shell.width - (pop.offsetWidth || 240) - fallbackRight)}px`
+      pop.style.top = '126px'
+      return
+    }
+    const r = anchorEl.getBoundingClientRect()
+    const pw = pop.offsetWidth || 240
+    const ph = pop.offsetHeight || 260
+    let left = r.right - shell.left - pw
+    let top = r.bottom - shell.top + 6
+    if (left < 12) left = Math.max(12, r.left - shell.left)
+    if (left + pw > shell.width - 12) left = Math.max(12, shell.width - pw - 12)
+    if (top + ph > shell.height - 12) top = Math.max(46, r.top - shell.top - ph - 6)
+    pop.style.left = `${Math.round(left)}px`
+    pop.style.top = `${Math.round(top)}px`
+  }
+
   function openPicker(kind) {
     const was = state.activePicker === kind
     closeAllPickers()
@@ -2402,15 +2431,21 @@
         if (p.length === 3) { state.pickerCalYear = p[0]; state.pickerCalMonth = p[1] - 1 }
       }
       renderDatePickerPop()
-      document.getElementById('datePickerPop').style.display = 'flex'
+      const pop = document.getElementById('datePickerPop')
+      pop.style.display = 'flex'
+      positionFloatingPop(pop, document.getElementById('btnPickDate'))
       renderDateControls()
     } else if (kind === 'time') {
       renderTimePickerPop()
-      document.getElementById('timePickerPop').style.display = 'flex'
+      const pop = document.getElementById('timePickerPop')
+      pop.style.display = 'flex'
+      positionFloatingPop(pop, document.getElementById('btnPickTime'))
       renderTimeControls()
     } else if (kind === 'list') {
       renderListPickerPop()
-      document.getElementById('listPickerPop').style.display = 'flex'
+      const pop = document.getElementById('listPickerPop')
+      pop.style.display = 'flex'
+      positionFloatingPop(pop, document.getElementById('btnPickList'))
     }
   }
 
@@ -2516,8 +2551,40 @@
     }
   }
 
-  function openComposerForBucket(bucket, initialTitle = '') {
-    openComposer(null)
+  function positionComposerNear(anchor) {
+    const comp = document.getElementById('composer')
+    const shell = document.getElementById('app').getBoundingClientRect()
+    const cw = comp.offsetWidth || 372
+    const ch = comp.offsetHeight || 390
+    if (!anchor) {
+      comp.style.left = 'auto'
+      comp.style.right = '18px'
+      comp.style.top = '46px'
+      return
+    }
+    const r = anchor instanceof Element ? anchor.getBoundingClientRect() : anchor
+    const gap = 10
+    const rightSpace = shell.right - r.right
+    const leftSpace = r.left - shell.left
+    let left
+    let top = r.top - shell.top - 6
+    if (rightSpace >= cw + gap + 12) {
+      left = r.right - shell.left + gap
+    } else if (leftSpace >= cw + gap + 12) {
+      left = r.left - shell.left - cw - gap
+    } else {
+      left = r.left - shell.left
+      top = r.bottom - shell.top + 8
+    }
+    left = Math.max(12, Math.min(shell.width - cw - 12, left))
+    top = Math.max(46, Math.min(shell.height - ch - 12, top))
+    comp.style.right = 'auto'
+    comp.style.left = `${Math.round(left)}px`
+    comp.style.top = `${Math.round(top)}px`
+  }
+
+  function openComposerForBucket(bucket, initialTitle = '', anchorRect = null) {
+    openComposer(null, anchorRect)
     const due = defaultDueDateForBucket(bucket)
     state.composerDate = due
     state.composerBucket = due ? '' : bucket
@@ -2526,7 +2593,8 @@
     document.getElementById('fTitle').focus()
   }
 
-  function openComposer(item = null) {
+  function openComposer(item = null, anchor = null) {
+    const anchorRect = anchor instanceof Element ? anchor.getBoundingClientRect() : anchor
     closeAllPickers()
     state.inlineAddBucket = ''
     state.composerOpen = true
@@ -2565,6 +2633,7 @@
     renderTimeControls()
     renderListControl()
     renderComposerExtras()
+    positionComposerNear(anchorRect)
     document.getElementById('fTitle').focus()
     render()
   }

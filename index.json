@@ -1,6 +1,6 @@
 {
   "indexVersion": 1,
-  "generatedAt": "2026-12-21T17:15:31.105Z",
+  "generatedAt": "2026-12-21T17:31:17.509Z",
   "extensions": [
     {
       "name": "batch-compress-kit",
@@ -24,7 +24,7 @@
     },
     {
       "name": "prism-things",
-      "version": "1.3.0",
+      "version": "1.3.1",
       "displayName": "提醒事项 (Things)",
       "description": "三栏时间地平线 + 事件驱动哨兵（文件/网页/空间唤醒）+ 多模态拖入即捕获：主空间双向 Markdown/Bases/ICS 镜像、Apple 提醒与日历时间块双向同步、CalDAV 与 Agent 协同。",
       "author": "Prism Studio",
@@ -55,7 +55,7 @@
       ],
       "hasUi": true,
       "subdir": "extensions/prism-things",
-      "manifestSha256": "5ffdc420a645ea6e5c53f3003a4ad20df1d1c0ab18fe44c016fbe731668df1f3"
+      "manifestSha256": "15ea52936b3cea3078f39beda2337c5ba2c653e2b06c017534185c7bf18eb411"
     }
   ]
 }
