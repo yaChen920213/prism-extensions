@@ -1,9 +1,9 @@
 {
   "manifestVersion": 1,
   "name": "prism-things",
-  "version": "1.2.5",
+  "version": "1.3.0",
   "displayName": "提醒事项 (Things)",
-  "description": "三栏时间地平线（稍后/本周/今天）个人提醒事项与 Agent 协同待办系统：主空间双向 Markdown/Bases/ICS 镜像、Apple 提醒与日历时间块双向同步、跨平台 CalDAV 与 Prism 到点自动执行。",
+  "description": "三栏时间地平线 + 事件驱动哨兵（文件/网页/空间唤醒）+ 多模态拖入即捕获：主空间双向 Markdown/Bases/ICS 镜像、Apple 提醒与日历时间块双向同步、CalDAV 与 Agent 协同。",
   "author": "Prism Studio",
   "industry": ["个人效率", "通用"],
   "entry": "main.js",
@@ -20,6 +20,8 @@
   "permissions": [
     "storage",
     "vault:data",
+    "vault:watch",
+    "ai:extract",
     "system:reminders",
     "system:calendar",
     "system:calendar:write",
@@ -33,14 +35,14 @@
     {
       "name": "thingsQuery",
       "title": "查询提醒事项",
-      "description": "按时间桶、清单、执行者、空间路径或关键词查待办，自动吸收 Things.md 编辑并附带今日日历。",
+      "description": "按时间桶、清单、执行者、哨兵状态、空间路径或关键词查待办，自动吸收 Things.md 编辑并附带今日日历。",
       "write": false,
       "inputSchema": {
         "type": "object",
         "properties": {
           "bucket": {
             "type": "string",
-            "enum": ["all", "today", "week", "later", "overdue"],
+            "enum": ["all", "today", "week", "month", "quarter", "year", "later", "done", "overdue"],
             "description": "时间桶过滤（缺省 all）"
           },
           "listId": { "type": "string", "description": "按清单 ID 或名称过滤" },
@@ -48,6 +50,11 @@
             "type": "string",
             "enum": ["all", "human", "agent"],
             "description": "按执行者过滤（all/human/agent）"
+          },
+          "triggerStatus": {
+            "type": "string",
+            "enum": ["all", "watching", "triggered", "paused"],
+            "description": "按哨兵触发状态过滤"
           },
           "spaceRef": { "type": "string", "description": "按关联空间目录前缀过滤" },
           "query": { "type": "string", "description": "标题或备注关键词" },
@@ -59,26 +66,40 @@
     {
       "name": "thingsMutate",
       "title": "管理提醒事项",
-      "description": "创建/批量创建、修改、完成、跨栏移动或删除提醒与清单，支持空间锚定、日历时间块占坑与 Agent 排程。",
+      "description": "创建/批量创建、修改、完成、移动、删除提醒与清单，并管理文件/网页/空间哨兵的武装、心跳与唤醒。",
       "write": true,
       "inputSchema": {
         "type": "object",
         "properties": {
           "action": {
             "type": "string",
-            "enum": ["create", "batchCreate", "update", "complete", "moveBucket", "delete", "createList", "exportBase"],
+            "enum": [
+              "create",
+              "batchCreate",
+              "update",
+              "complete",
+              "moveBucket",
+              "delete",
+              "createList",
+              "exportBase",
+              "fireTrigger",
+              "heartbeatTrigger",
+              "pauseTrigger",
+              "resumeTrigger",
+              "savePrefs"
+            ],
             "description": "操作类型"
           },
-          "id": { "type": "string", "description": "目标提醒 ID（update/complete/moveBucket/delete 必填）" },
+          "id": { "type": "string", "description": "目标提醒 ID（修改/完成/移动/删除/哨兵动作必填）" },
           "title": { "type": "string", "description": "提醒标题或清单名称" },
           "notes": { "type": "string", "description": "备注正文（纯文本，可多行）" },
           "dueDate": { "type": "string", "description": "截止日期 YYYY-MM-DD（空串清除）" },
           "remindAt": { "type": "string", "description": "具体提醒 ISO 时间或 HH:MM（空串清除）" },
-          "timeBlockMinutes": { "type": "number", "description": "日历时间块时长（分钟，0 清除，如 30/60/90）" },
+          "timeBlockMinutes": { "type": "number", "description": "日历时间块时长（分钟，0 清除）" },
           "bucket": {
             "type": "string",
-            "enum": ["today", "week", "later"],
-            "description": "目标时间桶（稍后/本周/今天）"
+            "enum": ["today", "week", "month", "quarter", "year", "later"],
+            "description": "目标时间桶（稍后/本年/本季度/本月/本周/今天）"
           },
           "listId": { "type": "string", "description": "清单 ID 或清单名称（如 Personal / Work）" },
           "color": { "type": "string", "description": "新建清单颜色（#RRGGBB）" },
@@ -97,14 +118,54 @@
             "enum": ["idle", "scheduled", "review", "done"],
             "description": "Agent 执行状态（后台跑完后回写 review）"
           },
-          "rrule": { "type": "string", "description": "可选周期规则（daily@09:00 / weekly:5@17:00）" },
+          "rrule": { "type": "string", "description": "周期规则（daily@09:00 / weekly:5@17:00 / every:6h）" },
+          "trigger": {
+            "type": "object",
+            "description": "事件哨兵配置（null 清除）：kind=file|world|space，condition 人话条件，relDir/url/extensions/interval/once"
+          },
+          "evidence": { "type": "string", "description": "fireTrigger / heartbeatTrigger 附带的命中证据或巡检摘要" },
+          "visibleColumns": {
+            "type": "array",
+            "description": "savePrefs 保存可见列清单（later/year/quarter/month/week/today/done）",
+            "items": { "type": "string" }
+          },
           "items": {
             "type": "array",
-            "description": "batchCreate 批量待办列表（每项含 title/notes/dueDate/remindAt/bucket/listId/spaceRef）",
+            "description": "batchCreate 批量待办列表",
             "items": { "type": "object" }
           }
         },
         "required": ["action"]
+      }
+    },
+    {
+      "name": "thingsCapture",
+      "title": "多模态捕获解析",
+      "description": "将拖入或粘贴的截图、文档、语音文本或链接归档至 Things/drops/，并用轻量 AI 拆解为结构化待办草稿（含哨兵识别）。",
+      "write": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": { "type": "string", "description": "粘贴的文本、聊天记录、语音转写或链接" },
+          "url": { "type": "string", "description": "可选网页 URL" },
+          "fileName": { "type": "string", "description": "拖入或粘贴的原始文件名" },
+          "mimeType": { "type": "string", "description": "文件 MIME 类型" },
+          "dataUrl": { "type": "string", "description": "二进制附件 base64 dataUrl（落盘至 Things/drops/）" },
+          "imageDataUrls": {
+            "type": "array",
+            "description": "供视觉模型解析的图片 dataUrl 列表（最多 4 张）",
+            "items": { "type": "string" }
+          },
+          "defaultBucket": {
+            "type": "string",
+            "enum": ["today", "week", "month", "quarter", "year", "later"],
+            "description": "默认落入时间桶"
+          },
+          "spaceContext": {
+            "type": "object",
+            "description": "当前打开的空间上下文 { mountId, dirRel, activeFileRel }"
+          }
+        }
       }
     },
     {
@@ -121,7 +182,7 @@
             "description": "sync 双向同步 / status 查状态 / calendar 刷今日日历 / configureCaldav 配 CalDAV / exportIcs 导出 ICS"
           },
           "caldavEnabled": { "type": "boolean", "description": "是否启用 CalDAV 跨平台同步" },
-          "caldavUrl": { "type": "string", "description": "CalDAV 集合 URL（如 Fastmail / 本地 Radicale）" },
+          "caldavUrl": { "type": "string", "description": "CalDAV 集合 URL" },
           "caldavUsername": { "type": "string", "description": "CalDAV 用户名" },
           "caldavPassword": { "type": "string", "description": "CalDAV 密码或应用专用密码" }
         }

@@ -22,9 +22,10 @@ export function renderThingsMarkdown(data, helpers) {
     .sort((a, b) => (b.completedAt || b.updatedAt || '').localeCompare(a.completedAt || a.updatedAt || ''))
     .slice(0, 20)
 
-  const buckets = { today: [], week: [], later: [] }
+  const buckets = { today: [], week: [], month: [], quarter: [], year: [], later: [] }
   for (const it of active) {
-    buckets[helpers.deriveBucket(it, now)].push(it)
+    const b = helpers.deriveBucket(it, now)
+    ;(buckets[b] || buckets.later).push(it)
   }
 
   const fmtItem = (it) => {
@@ -41,6 +42,10 @@ export function renderThingsMarkdown(data, helpers) {
     if (it.spaceRef) tags.push(`[[${it.spaceRef}]]`)
     if (it.assignee === 'agent') {
       tags.push(it.agentStatus === 'review' ? '🤖待审阅' : '🤖Prism代办')
+    }
+    if (it.trigger && it.trigger.kind) {
+      const tKind = it.trigger.kind === 'file' ? '文件' : it.trigger.kind === 'world' ? '世界' : '空间'
+      tags.push(it.trigger.status === 'triggered' ? `⚡${tKind}哨兵已唤醒` : `◉${tKind}哨兵`)
     }
     const suffix = tags.length > 0 ? `  ${tags.join(' ')}` : ''
     const lines = [`- [${check}] ${it.title}${suffix}`]
@@ -64,8 +69,11 @@ export function renderThingsMarkdown(data, helpers) {
     '',
     section('今天', buckets.today),
     section('本周', buckets.week),
+    buckets.month.length > 0 ? section('本月', buckets.month) : '',
+    buckets.quarter.length > 0 ? section('本季度', buckets.quarter) : '',
+    buckets.year.length > 0 ? section('本年', buckets.year) : '',
     section('稍后', buckets.later),
-    completed.length > 0 ? section('最近完成', completed) : ''
+    completed.length > 0 ? section('完成', completed) : ''
   ]
     .filter(Boolean)
     .join('\n')
@@ -90,6 +98,7 @@ function stripInlineTags(rawTitle) {
   text = text.replace(/⏰\s*\d{1,2}:\d{2}/g, '')
   text = text.replace(/🗓️\s*\d+m/g, '')
   text = text.replace(/🤖(?:待审阅|Prism代办)/g, '')
+  text = text.replace(/[◉⚡](?:文件|世界|空间)哨兵(?:已唤醒)?/g, '')
 
   const listMatch = /#([^\s#]+)/.exec(text)
   if (listMatch) {
@@ -127,9 +136,12 @@ export function reconcileMarkdownEdits(data, mdContent, helpers) {
     const heading = /^##\s+(.+)$/.exec(line.trim())
     if (heading) {
       const h = heading[1].trim()
-      inCompletedSection = h.startsWith('最近完成') || h.startsWith('已完成')
+      inCompletedSection = h.startsWith('完成') || h.startsWith('最近完成') || h.startsWith('已完成')
       if (h.startsWith('今天')) curBucket = 'today'
       else if (h.startsWith('本周')) curBucket = 'week'
+      else if (h.startsWith('本月')) curBucket = 'month'
+      else if (h.startsWith('本季度')) curBucket = 'quarter'
+      else if (h.startsWith('本年')) curBucket = 'year'
       else curBucket = 'later'
       continue
     }
@@ -249,6 +261,7 @@ export function renderTaskCardMarkdown(item, bucket, listTitle) {
     `dueDate: ${yamlStr(item.dueDate || '')}`,
     `assignee: ${yamlStr(item.assignee || 'human')}`,
     `completed: ${item.completed ? 'true' : 'false'}`,
+    ...(item.trigger && item.trigger.kind ? [`triggerKind: ${yamlStr(item.trigger.kind)}`, `triggerStatus: ${yamlStr(item.trigger.status || 'watching')}`] : []),
     ...(item.spaceRef ? [`spaceRef: ${yamlStr(item.spaceRef)}`] : []),
     '---',
     '',

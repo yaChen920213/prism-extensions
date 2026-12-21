@@ -17,6 +17,12 @@ import {
   renderThingsBaseYaml,
   renderThingsMarkdown
 } from './markdownMirror.js'
+import {
+  normalizeTrigger,
+  removeItemTriggerInfra,
+  syncItemTriggerInfra
+} from './reactive.js'
+import { handleThingsCapture } from './capture.js'
 
 const prism = globalThis.prism
 
@@ -29,6 +35,10 @@ const SYNC_META_KEY = 'things_sync_meta_v1'
 const CALENDAR_CACHE_KEY = 'things_calendar_today_v1'
 const CALDAV_CONFIG_KEY = 'things_caldav_cfg_v1'
 const MD_SIG_KEY = 'things_md_sig_v1'
+const UI_PREFS_KEY = 'things_ui_prefs_v1'
+const ALL_COLUMNS = ['later', 'year', 'quarter', 'month', 'week', 'today', 'done']
+const DEFAULT_VISIBLE_COLUMNS = ['later', 'week', 'today', 'done']
+const ACTIVE_BUCKETS = new Set(['later', 'year', 'quarter', 'month', 'week', 'today'])
 const TOMBSTONE_TTL_MS = 30 * 24 * 60 * 60 * 1000
 
 const DEFAULT_LISTS = [
@@ -56,6 +66,19 @@ function endOfThisWeekStr(now = new Date()) {
   const daysToSun = dow === 0 ? 0 : 7 - dow
   d.setDate(d.getDate() + daysToSun)
   return formatDateLocal(d)
+}
+
+function endOfThisMonthStr(now = new Date()) {
+  return formatDateLocal(new Date(now.getFullYear(), now.getMonth() + 1, 0))
+}
+
+function endOfThisQuarterStr(now = new Date()) {
+  const qEndMonth = (Math.floor(now.getMonth() / 3) + 1) * 3
+  return formatDateLocal(new Date(now.getFullYear(), qEndMonth, 0))
+}
+
+function endOfThisYearStr(now = new Date()) {
+  return formatDateLocal(new Date(now.getFullYear(), 12, 0))
 }
 
 function addDaysStr(baseStr, delta) {
@@ -94,13 +117,41 @@ function normalizeRemindAt(raw, fallbackDate) {
 function deriveBucket(item, now = new Date()) {
   const today = todayDateStr(now)
   const weekEnd = endOfThisWeekStr(now)
+  const monthEnd = endOfThisMonthStr(now)
+  const quarterEnd = endOfThisQuarterStr(now)
+  const yearEnd = endOfThisYearStr(now)
   if (item.dueDate) {
     if (item.dueDate <= today) return 'today'
     if (item.dueDate <= weekEnd) return 'week'
-    return item.manualBucket === 'today' || item.manualBucket === 'week' ? item.manualBucket : 'later'
+    if (item.dueDate <= monthEnd) return 'month'
+    if (item.dueDate <= quarterEnd) return 'quarter'
+    if (item.dueDate <= yearEnd) return 'year'
+    return ACTIVE_BUCKETS.has(item.manualBucket) ? item.manualBucket : 'later'
   }
-  if (item.manualBucket === 'today' || item.manualBucket === 'week') return item.manualBucket
+  if (ACTIVE_BUCKETS.has(item.manualBucket)) return item.manualBucket
   return 'later'
+}
+
+async function loadUiPrefs() {
+  try {
+    const raw = await prism.storage.get(UI_PREFS_KEY)
+    if (raw && Array.isArray(raw.visibleColumns)) {
+      const cleaned = ALL_COLUMNS.filter((c) => raw.visibleColumns.includes(c))
+      if (cleaned.length > 0) return { visibleColumns: cleaned }
+    }
+  } catch {
+    /* ignore */
+  }
+  return { visibleColumns: DEFAULT_VISIBLE_COLUMNS.slice() }
+}
+
+async function saveUiPrefs(cols) {
+  const arr = Array.isArray(cols) ? cols.map(String) : DEFAULT_VISIBLE_COLUMNS
+  const cleaned = ALL_COLUMNS.filter((c) => arr.includes(c))
+  const finalCols = cleaned.length > 0 ? cleaned : DEFAULT_VISIBLE_COLUMNS.slice()
+  const prefs = { visibleColumns: finalCols }
+  await prism.storage.set(UI_PREFS_KEY, prefs).catch(() => undefined)
+  return prefs
 }
 
 function isItemOverdue(item, now = new Date()) {
@@ -816,6 +867,7 @@ prism.tools.handle('thingsQuery', async (args = {}) => {
 
   const bucketFilter = typeof args.bucket === 'string' ? args.bucket : 'all'
   const assigneeFilter = typeof args.assignee === 'string' ? args.assignee : 'all'
+  const triggerStatusFilter = typeof args.triggerStatus === 'string' ? args.triggerStatus : 'all'
   const spaceRefPrefix = typeof args.spaceRef === 'string' ? args.spaceRef.trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').toLowerCase() : ''
   const includeCompleted = args.includeCompleted === true
   const query = typeof args.query === 'string' ? args.query.trim().toLowerCase() : ''
@@ -827,24 +879,37 @@ prism.tools.handle('thingsQuery', async (args = {}) => {
     if (targetListId && it.listId !== targetListId) return false
     if (assigneeFilter === 'human' && it.assignee === 'agent') return false
     if (assigneeFilter === 'agent' && it.assignee !== 'agent') return false
+    if (triggerStatusFilter !== 'all') {
+      if (!it.trigger || it.trigger.status !== triggerStatusFilter) return false
+    }
     if (spaceRefPrefix) {
       const ref = String(it.spaceRef || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').toLowerCase()
-      if (!ref || (ref !== spaceRefPrefix && !ref.startsWith(`${spaceRefPrefix}/`))) return false
+      const tRef = String(it.trigger?.relDir || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').toLowerCase()
+      const refHit = ref && (ref === spaceRefPrefix || ref.startsWith(`${spaceRefPrefix}/`))
+      const tHit = tRef && (tRef === spaceRefPrefix || spaceRefPrefix.startsWith(`${tRef}/`) || tRef.startsWith(`${spaceRefPrefix}/`))
+      if (!refHit && !tHit) return false
     }
     if (query) {
-      const hay = `${it.title} ${it.notes || ''} ${it.listTitle || ''} ${it.spaceRef || ''}`.toLowerCase()
+      const hay = `${it.title} ${it.notes || ''} ${it.listTitle || ''} ${it.spaceRef || ''} ${it.trigger?.condition || ''} ${it.trigger?.url || ''}`.toLowerCase()
       if (!hay.includes(query)) return false
     }
     if (bucketFilter === 'overdue') return it.overdue
-    if (bucketFilter === 'today' || bucketFilter === 'week' || bucketFilter === 'later') {
-      return it.bucket === bucketFilter
+    if (bucketFilter === 'done') return Boolean(it.completed)
+    if (ACTIVE_BUCKETS.has(bucketFilter)) {
+      return !it.completed && it.bucket === bucketFilter
     }
     return true
   })
 
-  // 排序：未完成在前 → 逾期/有提醒时间在前 → 最近更新在前
+  // 排序：未完成在前 → 刚刚被哨兵唤醒/逾期/有提醒时间在前 → 最近更新在前
   filtered.sort((a, b) => {
     if (a.completed !== b.completed) return a.completed ? 1 : -1
+    if (a.completed && b.completed) {
+      return (b.completedAt || b.updatedAt || '').localeCompare(a.completedAt || a.updatedAt || '')
+    }
+    const aTrig = a.trigger?.status === 'triggered' ? 1 : 0
+    const bTrig = b.trigger?.status === 'triggered' ? 1 : 0
+    if (aTrig !== bTrig) return bTrig - aTrig
     if (a.overdue !== b.overdue) return a.overdue ? -1 : 1
     const ra = a.remindAt || a.dueDate || '9999'
     const rb = b.remindAt || b.dueDate || '9999'
@@ -854,10 +919,16 @@ prism.tools.handle('thingsQuery', async (args = {}) => {
 
   const activeItems = enrichedAll.filter((i) => !i.completed)
   const counts = {
-    today: activeItems.filter((i) => i.bucket === 'today').length,
-    week: activeItems.filter((i) => i.bucket === 'week').length,
     later: activeItems.filter((i) => i.bucket === 'later').length,
+    year: activeItems.filter((i) => i.bucket === 'year').length,
+    quarter: activeItems.filter((i) => i.bucket === 'quarter').length,
+    month: activeItems.filter((i) => i.bucket === 'month').length,
+    week: activeItems.filter((i) => i.bucket === 'week').length,
+    today: activeItems.filter((i) => i.bucket === 'today').length,
+    done: enrichedAll.filter((i) => i.completed).length,
     overdue: activeItems.filter((i) => i.overdue).length,
+    watching: activeItems.filter((i) => i.trigger && i.trigger.status === 'watching').length,
+    triggered: activeItems.filter((i) => i.trigger && i.trigger.status === 'triggered').length,
     completed: enrichedAll.filter((i) => i.completed).length
   }
 
@@ -867,10 +938,16 @@ prism.tools.handle('thingsQuery', async (args = {}) => {
     if (cal.ok) calendarEvents = cal.events
   }
 
+  const uiPrefs = await loadUiPrefs()
+
   return {
     today: todayDateStr(now),
     weekEnd: endOfThisWeekStr(now),
+    monthEnd: endOfThisMonthStr(now),
+    quarterEnd: endOfThisQuarterStr(now),
+    yearEnd: endOfThisYearStr(now),
     storageKind,
+    uiPrefs,
     counts,
     lists: data.lists,
     items: filtered,
@@ -895,8 +972,7 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
     if (!title) throw new Error('提醒标题不能为空')
     let dueDate = normalizeDateStr(src.dueDate)
     if (dueDate === undefined) dueDate = null
-    const manualBucket =
-      src.bucket === 'today' || src.bucket === 'week' || src.bucket === 'later' ? src.bucket : null
+    const manualBucket = ACTIVE_BUCKETS.has(src.bucket) ? src.bucket : null
     if (!dueDate && manualBucket === 'today') {
       dueDate = todayDateStr(now)
     }
@@ -907,6 +983,10 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
     }
     const listId = resolveListId(data, src.listId) ?? null
     const assignee = src.assignee === 'agent' ? 'agent' : 'human'
+    const spaceRef = typeof src.spaceRef === 'string' && src.spaceRef.trim() ? src.spaceRef.trim() : ''
+    const spaceMountId = typeof src.spaceMountId === 'string' && src.spaceMountId.trim() ? src.spaceMountId.trim() : ''
+    const trigger = normalizeTrigger(src.trigger, spaceRef, spaceMountId) || null
+    const finalBucket = trigger && trigger.status === 'watching' && !dueDate && !manualBucket ? 'later' : manualBucket
     const stamp = new Date().toISOString()
     return {
       id: uid('th'),
@@ -914,7 +994,7 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
       notes: typeof src.notes === 'string' ? src.notes.trim() : '',
       dueDate,
       remindAt,
-      manualBucket,
+      manualBucket: finalBucket,
       listId,
       completed: false,
       completedAt: null,
@@ -927,8 +1007,9 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
       timeBlockMinutes: typeof src.timeBlockMinutes === 'number' && src.timeBlockMinutes > 0 ? Math.min(480, Math.round(src.timeBlockMinutes)) : 0,
       timeBlockStart: null,
       calendarEventId: null,
-      ...(typeof src.spaceRef === 'string' && src.spaceRef.trim() ? { spaceRef: src.spaceRef.trim() } : {}),
-      ...(typeof src.spaceMountId === 'string' && src.spaceMountId.trim() ? { spaceMountId: src.spaceMountId.trim() } : {}),
+      ...(trigger ? { trigger } : {}),
+      ...(spaceRef ? { spaceRef } : {}),
+      ...(spaceMountId ? { spaceMountId } : {}),
       createdAt: stamp,
       updatedAt: stamp
     }
@@ -939,9 +1020,15 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
     return { ok: true, action: 'exportedBase', ...res }
   }
 
+  if (action === 'savePrefs') {
+    const uiPrefs = await saveUiPrefs(args.visibleColumns)
+    return { ok: true, action: 'prefsSaved', uiPrefs }
+  }
+
   if (action === 'create') {
     const item = buildNewItem(args)
     await syncItemSchedule(item, now)
+    await syncItemTriggerInfra(prism, item)
     await syncItemTimeBlock(item)
     data.items.unshift(item)
     await saveData(data)
@@ -960,6 +1047,7 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
     for (const raw of rawItems) {
       const item = buildNewItem(raw)
       await syncItemSchedule(item, now)
+      await syncItemTriggerInfra(prism, item)
       await syncItemTimeBlock(item)
       data.items.unshift(item)
       created.push(item)
@@ -1014,7 +1102,7 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
       const resolved = resolveListId(data, args.listId)
       if (resolved !== undefined) item.listId = resolved
     }
-    if (args.bucket === 'today' || args.bucket === 'week' || args.bucket === 'later') {
+    if (ACTIVE_BUCKETS.has(args.bucket)) {
       item.manualBucket = args.bucket
     }
     if (typeof args.priority === 'number') item.priority = args.priority
@@ -1043,8 +1131,23 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
     if ('timeBlockMinutes' in args && typeof args.timeBlockMinutes === 'number') {
       item.timeBlockMinutes = args.timeBlockMinutes > 0 ? Math.min(480, Math.round(args.timeBlockMinutes)) : 0
     }
+    if ('trigger' in args) {
+      const prevWatchId = item.trigger?.watchRuleId || null
+      const prevSchedId = item.trigger?.triggerScheduleId || null
+      const nextTrig = normalizeTrigger(args.trigger, item.spaceRef || '', item.spaceMountId || '')
+      if (nextTrig === null) {
+        await removeItemTriggerInfra(prism, item)
+        delete item.trigger
+      } else if (nextTrig) {
+        // 保留既有底层 ID 供就地更新，类型变更时由 syncItemTriggerInfra 自动回收旧资源
+        nextTrig.watchRuleId = nextTrig.watchRuleId || prevWatchId
+        nextTrig.triggerScheduleId = nextTrig.triggerScheduleId || prevSchedId
+        item.trigger = nextTrig
+      }
+    }
     item.updatedAt = new Date().toISOString()
     await syncItemSchedule(item, now)
+    await syncItemTriggerInfra(prism, item)
     await syncItemTimeBlock(item)
     await saveData(data)
     await pushSingleItemToApple(data, meta, item)
@@ -1055,12 +1158,60 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
     return { ok: true, action: 'updated', item: enrichItem(item, listById, now) }
   }
 
+  if (action === 'fireTrigger') {
+    const nowIso = new Date().toISOString()
+    const evidence = typeof args.evidence === 'string' ? args.evidence.trim().slice(0, 400) : ''
+    if (!item.trigger) {
+      item.trigger = normalizeTrigger({ kind: 'world', status: 'triggered', condition: '已唤醒' })
+    }
+    item.trigger.status = 'triggered'
+    item.trigger.triggeredAt = nowIso
+    item.trigger.lastCheckedAt = nowIso
+    if (evidence) {
+      item.trigger.evidence = evidence
+      const noteLine = `[⚡ 哨兵唤醒 ${nowIso.slice(5, 16).replace('T', ' ')}] ${evidence}`
+      item.notes = item.notes ? `${item.notes}\n${noteLine}` : noteLine
+    }
+    // 命中跃升「今天」并推送强提醒到手机/手表
+    item.manualBucket = 'today'
+    item.dueDate = todayDateStr(now)
+    item.updatedAt = nowIso
+    if (item.trigger.once !== false) {
+      await removeItemTriggerInfra(prism, item)
+    }
+    await saveData(data)
+    await pushSingleItemToApple(data, meta, item)
+    return { ok: true, action: 'triggerFired', item: enrichItem(item, listById, now) }
+  }
+
+  if (action === 'heartbeatTrigger') {
+    const nowIso = new Date().toISOString()
+    if (item.trigger) {
+      item.trigger.lastCheckedAt = nowIso
+      if (typeof args.evidence === 'string' && args.evidence.trim()) {
+        item.trigger.evidence = args.evidence.trim().slice(0, 400)
+      }
+      await saveData(data)
+    }
+    return { ok: true, action: 'triggerHeartbeat', id: item.id, lastCheckedAt: nowIso }
+  }
+
+  if (action === 'pauseTrigger' || action === 'resumeTrigger') {
+    if (!item.trigger) throw new Error('该待办未设置事件哨兵')
+    item.trigger.status = action === 'pauseTrigger' ? 'paused' : 'watching'
+    item.updatedAt = new Date().toISOString()
+    await syncItemTriggerInfra(prism, item)
+    await saveData(data)
+    return { ok: true, action, item: enrichItem(item, listById, now) }
+  }
+
   if (action === 'complete') {
     const completed = args.completed !== false
     item.completed = completed
     item.completedAt = completed ? new Date().toISOString() : null
     item.updatedAt = new Date().toISOString()
     await syncItemSchedule(item, now)
+    await syncItemTriggerInfra(prism, item)
     await syncItemTimeBlock(item)
     await saveData(data)
     const mapping = meta.externalMap[item.id]
@@ -1077,11 +1228,19 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
 
   if (action === 'moveBucket') {
     const target = args.bucket
-    if (target !== 'today' && target !== 'week' && target !== 'later') {
-      throw new Error('moveBucket 需要 bucket 为 today / week / later')
+    if (!ACTIVE_BUCKETS.has(target)) {
+      throw new Error('moveBucket 需要 bucket 为 later / year / quarter / month / week / today')
     }
     const today = todayDateStr(now)
     const weekEnd = endOfThisWeekStr(now)
+    const monthEnd = endOfThisMonthStr(now)
+    const quarterEnd = endOfThisQuarterStr(now)
+    const yearEnd = endOfThisYearStr(now)
+    const wasCompleted = Boolean(item.completed)
+    if (wasCompleted) {
+      item.completed = false
+      item.completedAt = null
+    }
     item.manualBucket = target
     if (target === 'today') {
       item.dueDate = today
@@ -1090,22 +1249,45 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
         const tomorrow = addDaysStr(today, 1)
         item.dueDate = tomorrow <= weekEnd ? tomorrow : weekEnd
       }
+    } else if (target === 'month') {
+      if (item.dueDate && (item.dueDate <= weekEnd || item.dueDate > monthEnd)) {
+        item.dueDate = null
+        item.remindAt = null
+      }
+    } else if (target === 'quarter') {
+      if (item.dueDate && (item.dueDate <= monthEnd || item.dueDate > quarterEnd)) {
+        item.dueDate = null
+        item.remindAt = null
+      }
+    } else if (target === 'year') {
+      if (item.dueDate && (item.dueDate <= quarterEnd || item.dueDate > yearEnd)) {
+        item.dueDate = null
+        item.remindAt = null
+      }
     } else if (target === 'later') {
-      if (item.dueDate && item.dueDate <= weekEnd) {
+      if (item.dueDate && item.dueDate <= yearEnd) {
         item.dueDate = null
         item.remindAt = null
       }
     }
     item.updatedAt = new Date().toISOString()
     await syncItemSchedule(item, now)
+    await syncItemTriggerInfra(prism, item)
     await syncItemTimeBlock(item)
     await saveData(data)
+    if (wasCompleted) {
+      const mapping = meta.externalMap[item.id]
+      if (mapping && mapping.externalId) {
+        await prism.reminders.complete(mapping.externalId, false).catch(() => undefined)
+      }
+    }
     await pushSingleItemToApple(data, meta, item)
     return { ok: true, action: 'moved', item: enrichItem(item, listById, now) }
   }
 
   if (action === 'delete') {
     await removeItemSchedule(item)
+    await removeItemTriggerInfra(prism, item)
     await removeItemTimeBlock(item)
     data.items.splice(idx, 1)
     await saveData(data)
@@ -1118,6 +1300,11 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
   }
 
   throw new Error(`不支持的操作：${action}`)
+})
+
+prism.tools.handle('thingsCapture', async (args = {}) => {
+  const { data } = await loadData()
+  return handleThingsCapture(prism, data, args, { todayDateStr })
 })
 
 prism.tools.handle('thingsSync', async (args = {}) => {

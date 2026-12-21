@@ -21,6 +21,8 @@ const BASE_PERMS = [
   'assets:write',
   'storage',
   'vault:data',
+  'vault:watch',
+  'ai:extract',
   'system:reminders',
   'system:calendar',
   'system:calendar:write',
