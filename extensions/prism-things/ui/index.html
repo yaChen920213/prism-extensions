@@ -171,7 +171,7 @@
     min-width: 0;
     min-height: 0;
     padding: 16px 18px 20px;
-    border-right: 1px solid var(--prism-border);
+    border-right: 1px solid var(--prism-border-faint, var(--prism-border));
     transition: background 140ms ease;
   }
   .col:last-child { border-right: none; }
@@ -317,7 +317,7 @@
     align-items: flex-start;
     gap: 10px;
     padding: 11px 6px;
-    border-bottom: 1px solid color-mix(in srgb, var(--prism-border) 55%, transparent);
+    border-bottom: 1px solid var(--prism-border-faint, color-mix(in srgb, var(--prism-border) 50%, transparent));
     cursor: pointer;
     border-radius: 8px;
     transition: background 120ms ease, opacity 140ms ease;
