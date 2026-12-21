@@ -1,9 +1,9 @@
 {
   "manifestVersion": 1,
   "name": "prism-things",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "displayName": "提醒事项 (Things)",
-  "description": "三栏时间地平线（稍后/本周/今天）个人提醒事项与 Agent 协同待办工具，主空间可读文件落盘并支持 macOS Apple 提醒事项双向同步与今日日历日程避让。",
+  "description": "三栏时间地平线（稍后/本周/今天）个人提醒事项与 Agent 协同待办系统：主空间可读文件真源、Apple 提醒事项双向同步、今日日历避让、空间文件双向跳转与 Prism 到点自动执行。",
   "author": "Prism Studio",
   "industry": ["个人效率", "通用"],
   "entry": "main.js",
@@ -17,12 +17,12 @@
     "shortcut": "Mod+Shift+T",
     "defaultSize": { "width": 1060, "height": 680 }
   },
-  "permissions": ["storage", "vault:data", "system:reminders", "system:calendar"],
+  "permissions": ["storage", "vault:data", "system:reminders", "system:calendar", "schedules:write"],
   "tools": [
     {
       "name": "thingsQuery",
       "title": "查询提醒事项",
-      "description": "按时间桶、清单、关键词查待办，可选附带今日系统日历日程与同步状态。",
+      "description": "按时间桶、清单、执行者、空间路径或关键词查待办，可选附带今日日历日程与同步状态。",
       "write": false,
       "inputSchema": {
         "type": "object",
@@ -33,6 +33,12 @@
             "description": "时间桶过滤（缺省 all）"
           },
           "listId": { "type": "string", "description": "按清单 ID 或名称过滤" },
+          "assignee": {
+            "type": "string",
+            "enum": ["all", "human", "agent"],
+            "description": "按执行者过滤（all/human/agent）"
+          },
+          "spaceRef": { "type": "string", "description": "按关联空间目录前缀过滤" },
           "query": { "type": "string", "description": "标题或备注关键词" },
           "includeCompleted": { "type": "boolean", "description": "是否包含已完成项（缺省 false）" },
           "includeCalendar": { "type": "boolean", "description": "是否附带今日系统日历日程（缺省 false）" }
@@ -42,7 +48,7 @@
     {
       "name": "thingsMutate",
       "title": "管理提醒事项",
-      "description": "创建/批量创建、修改、完成、跨栏移动或删除提醒事项与清单，自动写主空间文件并同步系统。",
+      "description": "创建/批量创建、修改、完成、跨栏移动或删除提醒与清单，支持空间锚定与 Agent 到点自动执行。",
       "write": true,
       "inputSchema": {
         "type": "object",
@@ -66,10 +72,23 @@
           "color": { "type": "string", "description": "新建清单颜色（#RRGGBB）" },
           "completed": { "type": "boolean", "description": "完成状态（complete 动作使用，缺省 true）" },
           "priority": { "type": "number", "description": "优先级 0 无 / 1 高 / 5 中 / 9 低" },
-          "spaceRef": { "type": "string", "description": "关联的 Prism 空间相对路径" },
+          "spaceRef": { "type": "string", "description": "关联的 Prism 空间相对路径（文件或目录）" },
+          "spaceMountId": { "type": "string", "description": "关联的 Prism 空间挂载 ID" },
+          "assignee": {
+            "type": "string",
+            "enum": ["human", "agent"],
+            "description": "执行者：human 提醒人 / agent 到点由 Prism 自动执行"
+          },
+          "agentPrompt": { "type": "string", "description": "assignee=agent 时交给 Prism 的执行指令" },
+          "agentStatus": {
+            "type": "string",
+            "enum": ["idle", "scheduled", "review", "done"],
+            "description": "Agent 执行状态（后台跑完后回写 review）"
+          },
+          "rrule": { "type": "string", "description": "可选周期规则（daily@09:00 / weekly:5@17:00）" },
           "items": {
             "type": "array",
-            "description": "batchCreate 批量待办列表（每项含 title/notes/dueDate/remindAt/bucket/listId）",
+            "description": "batchCreate 批量待办列表（每项含 title/notes/dueDate/remindAt/bucket/listId/spaceRef）",
             "items": { "type": "object" }
           }
         },

@@ -1,17 +1,16 @@
 ---
 name: prism-things
-description: 用 Things 提醒事项工具帮用户捕获待办、三栏排期并结合今日日历规划执行。
+description: 用 Things 提醒事项工具捕获待办、按空间锚定、排期避让日历并编排 Agent 到点自动执行。
 ---
 
 # Prism Things 协作协议
 
-当用户提到待办、提醒、日程安排、会议行动项或「帮我理一下今天/本周」时，使用 `prism-things` 扩展的三个工具协同工作：
+当用户提到待办、提醒、排期、会议行动项、晨间规划或「到点帮我做…」时，调用 `prism-things` 工具：
 
-1. **先查后改**：做排期或去重前先调用 `thingsQuery`（安排今天时带 `includeCalendar: true` 一并看系统日历会议，避免时间撞车）。
-2. **零摩擦捕获**：从对话、会议纪要或文档中抽取出行动项后，用 `thingsMutate(action: "batchCreate")` 一次写入，尽量补全 `dueDate`、`listId`（如 `Work`/`Personal`）与简洁 `notes`；若讨论围绕当前项目目录，写入 `spaceRef`。
-3. **三栏时间地平线**：
-   - `today`：今天必须推进或已逾期事项；
-   - `week`：本周内完成但非今日紧急事项；
-   - `later`：待办池、灵感与长期计划。
-4. **跨设备同步**：用户提到「我在手机上记了…」或要求刷新 Apple 提醒事项时，先调用 `thingsSync(mode: "sync")` 再汇报结果。
-5. **克制不越权**：删除或批量重排前简要确认；绝不往备注里塞机器元数据，保持手机端提醒事项干净可读。
+1. **先查后改**：排期或去重前先调用 `thingsQuery`；在具体项目目录中优先带 `spaceRef` 只看本项目待办；规划今日时带 `includeCalendar: true` 避让日历会议。
+2. **零摩擦捕获**：从对话或会议纪要提取多项行动项时，用 `thingsMutate(action: "batchCreate")` 一次写入，尽量补全 `dueDate`、`listId`、`spaceRef` 与简洁 `notes`。
+3. **人机分流**：
+   - 个人事务默认 `assignee: "human"`（同步到 Apple 提醒事项提醒用户）。
+   - 用户明确委托「到点帮我生成/汇总/检查」时，设 `assignee: "agent"` + `agentPrompt` + `remindAt`（或 `rrule`），系统会自动在收件箱调度器挂单。
+   - 后台定时任务执行完该待办后，用 `thingsMutate(action: "update", id, agentStatus: "review", notes: ...)` 把结果摘要写回待办，等待用户审阅打勾。
+4. **跨设备同步与克制红线**：用户提到手机端新增/勾选时先跑 `thingsSync(mode: "sync")`；绝不往备注塞机器 JSON；删除或批量改期前先简短确认。

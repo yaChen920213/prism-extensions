@@ -1,6 +1,6 @@
 {
   "indexVersion": 1,
-  "generatedAt": "2026-12-21T12:13:13.628Z",
+  "generatedAt": "2026-12-21T12:21:27.457Z",
   "extensions": [
     {
       "name": "batch-compress-kit",
@@ -24,9 +24,9 @@
     },
     {
       "name": "prism-things",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "displayName": "提醒事项 (Things)",
-      "description": "三栏时间地平线（稍后/本周/今天）个人提醒事项与 Agent 协同待办工具，主空间可读文件落盘并支持 macOS Apple 提醒事项双向同步与今日日历日程避让。",
+      "description": "三栏时间地平线（稍后/本周/今天）个人提醒事项与 Agent 协同待办系统：主空间可读文件真源、Apple 提醒事项双向同步、今日日历避让、空间文件双向跳转与 Prism 到点自动执行。",
       "author": "Prism Studio",
       "homepage": "",
       "industry": [
@@ -37,7 +37,8 @@
         "storage",
         "vault:data",
         "system:reminders",
-        "system:calendar"
+        "system:calendar",
+        "schedules:write"
       ],
       "tools": [
         "thingsQuery",
@@ -46,7 +47,7 @@
       ],
       "hasUi": true,
       "subdir": "extensions/prism-things",
-      "manifestSha256": "bc7e94d672655256bc80f27de94db75361f1cb61442afc9b051d34af4808bf08"
+      "manifestSha256": "a434dcf1c4be32c0afaea6cd97ce4018d54f4950afcce368bd9057898fd29214"
     }
   ]
 }

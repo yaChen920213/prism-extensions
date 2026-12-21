@@ -377,6 +377,9 @@
   }
   .badge.amber { background: var(--amber-bg); color: var(--amber-fg); }
   .badge.danger { background: var(--danger-bg); color: var(--danger-fg); }
+  .badge.theme { background: var(--prism-theme-soft); color: var(--prism-theme-text); }
+  .badge.link { cursor: pointer; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .badge.link:hover { background: var(--prism-panel2); color: var(--prism-text); }
 
   .empty {
     padding: 28px 8px;
@@ -413,7 +416,9 @@
     position: absolute;
     right: 20px;
     bottom: 20px;
-    width: 316px;
+    width: 340px;
+    max-height: calc(100% - 64px);
+    overflow-y: auto;
     border-radius: 14px;
     background: var(--prism-panel);
     border: 1px solid var(--prism-border);
@@ -423,6 +428,43 @@
     flex-direction: column;
     gap: 8px;
     z-index: 30;
+  }
+  .agent-box {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--prism-surface);
+  }
+  .agent-prompt {
+    width: 100%;
+    min-height: 44px;
+    resize: none;
+    border: 1px solid var(--prism-border);
+    border-radius: 6px;
+    background: var(--prism-panel);
+    color: var(--prism-text);
+    font-size: 12px;
+    line-height: 1.4;
+    padding: 6px 8px;
+    outline: none;
+  }
+  .agent-prompt:focus { border-color: var(--prism-theme); }
+  .space-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 185px;
+    height: 24px;
+    padding: 0 7px;
+    border-radius: 6px;
+    background: var(--prism-surface);
+    color: var(--prism-text);
+    font-size: 11.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .composer-title {
     width: 100%;
@@ -584,6 +626,10 @@
       </button>
     </div>
     <div class="topbar-right">
+      <button class="sync-pill" id="btnScopeSpace" title="仅显示当前打开的 Prism 空间关联待办" style="display:none">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+        <span id="scopeSpaceText">当前空间</span>
+      </button>
       <input class="search-input" id="searchInput" placeholder="筛选提醒..." style="display:none" />
       <button class="icon-btn" id="btnSearch" title="搜索">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -671,12 +717,46 @@
           <select class="meta-select" id="fList"></select>
         </div>
       </div>
+      <div class="meta-row">
+        <span class="meta-label">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+          空间
+        </span>
+        <div class="meta-controls" id="spaceBindControls">
+          <span class="space-chip" id="fSpaceLabel" style="display:none"></span>
+          <button type="button" class="chip-btn" id="btnBindSpace">关联当前</button>
+          <button type="button" class="chip-btn" id="btnClearSpace" style="display:none">清除</button>
+        </div>
+      </div>
+      <div class="meta-row">
+        <span class="meta-label">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg>
+          执行
+        </span>
+        <div class="meta-controls">
+          <button type="button" class="chip-btn" data-assignee="human">我自己</button>
+          <button type="button" class="chip-btn" data-assignee="agent">Prism 到点执行</button>
+        </div>
+      </div>
+    </div>
+    <div class="agent-box" id="agentBox" style="display:none">
+      <textarea class="agent-prompt" id="fAgentPrompt" placeholder="告诉 Prism 到点要做什么（如：汇总关联目录本周产出草拟周报，结果写回备注）"></textarea>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+        <span style="font-size:11.5px;color:var(--prism-dim)">重复频率</span>
+        <select class="meta-select" id="fRrule">
+          <option value="">单次（按日期/提醒时间）</option>
+          <option value="daily@09:00">每天 09:00</option>
+          <option value="weekly:1@09:00">每周一 09:00</option>
+          <option value="weekly:5@17:00">每周五 17:00</option>
+        </select>
+      </div>
     </div>
     <div class="composer-foot">
-      <div>
+      <div style="display:flex;gap:4px;align-items:center">
         <button type="button" class="icon-btn" id="btnDelete" title="删除">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 6h18M8 6V4h8v2m-7 4v7m6-7v7M5 6l1 14h12l1-14"/></svg>
         </button>
+        <button type="button" class="chip-btn" id="btnAskCopilot" title="立即在 Prism 对话中推进此待办" style="display:none">让 Prism 协助</button>
       </div>
       <div style="display:flex;gap:6px;align-items:center">
         <button type="button" class="btn-ghost" id="btnCancel">取消</button>
@@ -718,6 +798,11 @@
     editingId: null,
     composerOpen: false,
     composerBucket: 'today',
+    composerAssignee: 'human',
+    composerSpaceRef: '',
+    composerSpaceMountId: '',
+    spaceContext: null,
+    scopeToCurrentSpace: false,
     newListColor: SWATCHES[0],
     dragId: null
   }
@@ -793,10 +878,16 @@
   }
 
   async function refresh(includeCalendar = false) {
+    state.spaceContext = await rpc('workspace.getContext', {}).catch(() => null)
+    const activeSpacePrefix =
+      state.scopeToCurrentSpace && state.spaceContext && state.spaceContext.dirRel
+        ? state.spaceContext.dirRel
+        : ''
     const res = await invoke('thingsQuery', {
       bucket: 'all',
       includeCompleted: state.includeCompleted,
       includeCalendar,
+      ...(activeSpacePrefix ? { spaceRef: activeSpacePrefix } : {}),
       ...(state.query ? { query: state.query } : {})
     })
     state.today = res.today
@@ -923,6 +1014,14 @@
       const tone = it.overdue ? 'danger' : ''
       badges.push(`<span class="badge ${tone}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/></svg>${esc(fmtShortDate(it.dueDate))}</span>`)
     }
+    if (it.assignee === 'agent') {
+      const label = it.agentStatus === 'review' ? 'Prism 待审阅' : it.scheduleId ? 'Prism 已排程' : 'Prism 代办'
+      badges.push(`<span class="badge theme">${esc(label)}</span>`)
+    }
+    if (it.spaceRef) {
+      const shortName = String(it.spaceRef).split('/').pop() || it.spaceRef
+      badges.push(`<span class="badge link" data-open-space="${esc(it.spaceRef)}" data-open-mount="${esc(it.spaceMountId || '')}" title="跳转到空间：${esc(it.spaceRef)}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>${esc(shortName)}</span>`)
+    }
     const sel = state.editingId === it.id && state.composerOpen ? 'selected' : ''
     return `
       <div class="item ${it.completed ? 'done' : ''} ${sel}" draggable="true" data-id="${esc(it.id)}">
@@ -949,6 +1048,14 @@
         await refresh(false)
       })
     })
+    container.querySelectorAll('[data-open-space]').forEach((badge) => {
+      badge.addEventListener('click', (e) => {
+        e.stopPropagation()
+        const relPath = badge.getAttribute('data-open-space') || ''
+        const mountId = badge.getAttribute('data-open-mount') || ''
+        if (relPath) rpc('workspace.openSpaceRef', { relPath, ...(mountId ? { mountId } : {}) }).catch(() => {})
+      })
+    })
     container.querySelectorAll('.item[data-id]').forEach((el) => {
       const id = el.getAttribute('data-id')
       el.addEventListener('click', () => {
@@ -973,6 +1080,16 @@
     renderSyncStatus()
     renderListFilterBar()
     renderCalendarStrip()
+    const scopeBtn = document.getElementById('btnScopeSpace')
+    if (state.spaceContext && state.spaceContext.dirRel) {
+      scopeBtn.style.display = 'inline-flex'
+      scopeBtn.style.background = state.scopeToCurrentSpace ? 'var(--prism-theme-soft)' : 'transparent'
+      scopeBtn.style.color = state.scopeToCurrentSpace ? 'var(--prism-theme-text)' : 'var(--prism-dim)'
+      const dirTail = state.spaceContext.dirRel.split('/').pop() || state.spaceContext.dirRel
+      document.getElementById('scopeSpaceText').textContent = state.scopeToCurrentSpace ? `仅 ${dirTail}` : dirTail
+    } else {
+      scopeBtn.style.display = 'none'
+    }
     document.getElementById('board').classList.toggle('list-mode', state.listMode)
     document.getElementById('btnCompleted').classList.toggle('active', state.includeCompleted)
     document.getElementById('btnLayout').classList.toggle('active', state.listMode)
@@ -1022,20 +1139,45 @@
     })
   }
 
+  function renderComposerExtras() {
+    const lbl = document.getElementById('fSpaceLabel')
+    const clearBtn = document.getElementById('btnClearSpace')
+    if (state.composerSpaceRef) {
+      lbl.style.display = 'inline-flex'
+      lbl.textContent = state.composerSpaceRef.split('/').pop() || state.composerSpaceRef
+      lbl.title = state.composerSpaceRef
+      clearBtn.style.display = 'inline-flex'
+    } else {
+      lbl.style.display = 'none'
+      clearBtn.style.display = 'none'
+    }
+    document.querySelectorAll('[data-assignee]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-assignee') === state.composerAssignee)
+    })
+    document.getElementById('agentBox').style.display = state.composerAssignee === 'agent' ? 'flex' : 'none'
+  }
+
   function openComposer(item = null) {
     state.composerOpen = true
     state.editingId = item ? item.id : null
     state.composerBucket = item ? item.bucket : 'today'
+    state.composerAssignee = item && item.assignee === 'agent' ? 'agent' : 'human'
+    state.composerSpaceRef = item ? item.spaceRef || '' : ''
+    state.composerSpaceMountId = item ? item.spaceMountId || '' : ''
     document.getElementById('fabNew').style.display = 'none'
     document.getElementById('composer').style.display = 'flex'
     document.getElementById('fTitle').value = item ? item.title : ''
     document.getElementById('fNotes').value = item ? item.notes || '' : ''
     document.getElementById('fDate').value = item ? item.dueDate || '' : ''
     document.getElementById('fTime').value = item && item.remindAt ? fmtTimeFromIso(item.remindAt) : ''
+    document.getElementById('fAgentPrompt').value = item ? item.agentPrompt || '' : ''
+    document.getElementById('fRrule').value = item ? item.rrule || '' : ''
     populateListSelect(item ? item.listId || '' : state.filterListId || '')
     document.getElementById('btnDelete').style.visibility = item ? 'visible' : 'hidden'
+    document.getElementById('btnAskCopilot').style.display = item ? 'inline-flex' : 'none'
     document.getElementById('btnSubmit').textContent = item ? '保存' : '创建'
     highlightDatePresets()
+    renderComposerExtras()
     document.getElementById('fTitle').focus()
     render()
   }
@@ -1055,12 +1197,19 @@
     const dueDate = document.getElementById('fDate').value || ''
     const timeVal = document.getElementById('fTime').value || ''
     const listId = document.getElementById('fList').value || ''
+    const agentPrompt = document.getElementById('fAgentPrompt').value.trim()
+    const rrule = state.composerAssignee === 'agent' ? document.getElementById('fRrule').value || '' : ''
     const payload = {
       title,
       notes,
       dueDate,
       remindAt: timeVal,
-      listId
+      listId,
+      spaceRef: state.composerSpaceRef,
+      spaceMountId: state.composerSpaceMountId,
+      assignee: state.composerAssignee,
+      agentPrompt,
+      rrule
     }
     if (state.editingId) {
       await invoke('thingsMutate', { action: 'update', id: state.editingId, ...payload })
@@ -1086,6 +1235,44 @@
 
   function bindEvents() {
     document.getElementById('btnSync').addEventListener('click', () => runSync(false))
+    document.getElementById('btnScopeSpace').addEventListener('click', async () => {
+      state.scopeToCurrentSpace = !state.scopeToCurrentSpace
+      await refresh(false)
+    })
+    document.getElementById('btnBindSpace').addEventListener('click', async () => {
+      const ctx = await rpc('workspace.getContext', {}).catch(() => null)
+      const target = (ctx && (ctx.activeFileRel || ctx.dirRel)) || ''
+      if (!target) {
+        notify('当前文件空间处于根目录，请先打开某个项目目录或文件', 'info')
+        return
+      }
+      state.composerSpaceRef = target
+      state.composerSpaceMountId = (ctx && ctx.mountId) || ''
+      renderComposerExtras()
+    })
+    document.getElementById('btnClearSpace').addEventListener('click', () => {
+      state.composerSpaceRef = ''
+      state.composerSpaceMountId = ''
+      renderComposerExtras()
+    })
+    document.querySelectorAll('[data-assignee]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.composerAssignee = btn.getAttribute('data-assignee') === 'agent' ? 'agent' : 'human'
+        renderComposerExtras()
+      })
+    })
+    document.getElementById('btnAskCopilot').addEventListener('click', () => {
+      const title = document.getElementById('fTitle').value.trim()
+      const notes = document.getElementById('fNotes').value.trim()
+      const prompt = [
+        `请帮我推进这条 Things 待办：「${title}」`,
+        notes ? `备注：${notes}` : '',
+        state.composerSpaceRef ? `关联空间路径：${state.composerSpaceRef}` : ''
+      ]
+        .filter(Boolean)
+        .join('\n')
+      rpc('workspace.askCopilot', { prompt, autoSend: false }).catch(() => {})
+    })
     document.getElementById('fabNew').addEventListener('click', () => openComposer(null))
     document.getElementById('btnCancel').addEventListener('click', closeComposer)
     document.getElementById('btnSubmit').addEventListener('click', submitComposer)

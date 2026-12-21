@@ -22,7 +22,8 @@ const BASE_PERMS = [
   'storage',
   'vault:data',
   'system:reminders',
-  'system:calendar'
+  'system:calendar',
+  'schedules:write'
 ]
 const NET_RE = /^net:(\*\.[a-z0-9][a-z0-9.-]{0,251}[a-z0-9]|[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?|localhost)$/
 const ALLOWED_EXT = /\.(js|json|md|txt|png|svg|wasm|html|css)$/i

@@ -178,6 +178,9 @@ function renderThingsMarkdown(data) {
       if (!Number.isNaN(dt.getTime())) tags.push(`⏰ ${pad2(dt.getHours())}:${pad2(dt.getMinutes())}`)
     }
     if (it.spaceRef) tags.push(`[[${it.spaceRef}]]`)
+    if (it.assignee === 'agent') {
+      tags.push(it.agentStatus === 'review' ? '🤖待审阅' : '🤖Prism代办')
+    }
     const suffix = tags.length > 0 ? `  ${tags.join(' ')}` : ''
     const lines = [`- [${check}] ${it.title}${suffix}`]
     if (it.notes) {
@@ -266,6 +269,84 @@ function resolveListId(data, listRef) {
   const byTitle = data.lists.find((l) => l.title.toLowerCase() === s.toLowerCase())
   if (byTitle) return byTitle.id
   return undefined
+}
+
+// ---- 收件箱定时执行同步（assignee === 'agent' ⇄ InboxScheduleService） ----
+
+function computeScheduleRunAt(item, now = new Date()) {
+  if (item.remindAt) {
+    const t = Date.parse(item.remindAt)
+    if (!Number.isNaN(t)) return Math.max(t, now.getTime() + 30_000)
+  }
+  if (item.dueDate) {
+    const parts = item.dueDate.split('-').map(Number)
+    if (parts.length === 3) {
+      const dt = new Date(parts[0], parts[1] - 1, parts[2], 9, 0, 0, 0)
+      if (!Number.isNaN(dt.getTime())) return Math.max(dt.getTime(), now.getTime() + 30_000)
+    }
+  }
+  return now.getTime() + 60_000
+}
+
+function buildAgentSchedulePrompt(item) {
+  const lines = [
+    `你正在执行 Prism Things 委托待办（id: ${item.id}）：「${item.title}」`,
+    item.agentPrompt ? `委托指令：${item.agentPrompt}` : '',
+    item.notes ? `待办备注：\n${item.notes}` : '',
+    item.spaceRef ? `关联空间路径：${item.spaceRef}` : '',
+    `执行完成后，请调用 thingsMutate({ action: "update", id: "${item.id}", agentStatus: "review", notes: "<原备注 + 简明结果摘要>" }) 回写结果，方便用户审阅打勾。`
+  ].filter(Boolean)
+  return lines.join('\n')
+}
+
+async function syncItemSchedule(item, now = new Date()) {
+  if (!prism.schedules) return
+  const shouldSchedule =
+    item.assignee === 'agent' &&
+    !item.completed &&
+    item.agentStatus !== 'review' &&
+    item.agentStatus !== 'done' &&
+    Boolean(item.remindAt || item.dueDate || item.rrule)
+
+  if (!shouldSchedule) {
+    if (item.scheduleId) {
+      await prism.schedules.remove(item.scheduleId).catch(() => undefined)
+      item.scheduleId = null
+    }
+    if (item.assignee === 'agent' && item.completed) {
+      item.agentStatus = 'done'
+    } else if (item.assignee !== 'agent') {
+      item.agentStatus = 'idle'
+    }
+    return
+  }
+
+  if (item.scheduleId) {
+    await prism.schedules.remove(item.scheduleId).catch(() => undefined)
+    item.scheduleId = null
+  }
+  try {
+    const res = await prism.schedules.create({
+      title: `[Things] ${item.title}`,
+      prompt: buildAgentSchedulePrompt(item),
+      mode: 'run',
+      ...(item.rrule ? { rrule: item.rrule } : { runAt: computeScheduleRunAt(item, now) }),
+      ...(item.spaceMountId ? { mountId: item.spaceMountId } : {}),
+      ...(item.spaceRef ? { relPaths: [item.spaceRef] } : {})
+    })
+    if (res && res.ok && res.schedule && res.schedule.id) {
+      item.scheduleId = res.schedule.id
+      item.agentStatus = 'scheduled'
+    }
+  } catch (err) {
+    prism.log('syncItemSchedule failed:', err instanceof Error ? err.message : String(err))
+  }
+}
+
+async function removeItemSchedule(item) {
+  if (!prism.schedules || !item || !item.scheduleId) return
+  await prism.schedules.remove(item.scheduleId).catch(() => undefined)
+  item.scheduleId = null
 }
 
 // ---- Apple EventKit 同步适配器（SyncAdapter 抽象） ----
@@ -577,6 +658,8 @@ prism.tools.handle('thingsQuery', async (args = {}) => {
   const listById = new Map(data.lists.map((l) => [l.id, l]))
 
   const bucketFilter = typeof args.bucket === 'string' ? args.bucket : 'all'
+  const assigneeFilter = typeof args.assignee === 'string' ? args.assignee : 'all'
+  const spaceRefPrefix = typeof args.spaceRef === 'string' ? args.spaceRef.trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').toLowerCase() : ''
   const includeCompleted = args.includeCompleted === true
   const query = typeof args.query === 'string' ? args.query.trim().toLowerCase() : ''
   const targetListId = args.listId ? resolveListId(data, args.listId) : undefined
@@ -585,8 +668,14 @@ prism.tools.handle('thingsQuery', async (args = {}) => {
   const filtered = enrichedAll.filter((it) => {
     if (!includeCompleted && it.completed) return false
     if (targetListId && it.listId !== targetListId) return false
+    if (assigneeFilter === 'human' && it.assignee === 'agent') return false
+    if (assigneeFilter === 'agent' && it.assignee !== 'agent') return false
+    if (spaceRefPrefix) {
+      const ref = String(it.spaceRef || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').toLowerCase()
+      if (!ref || (ref !== spaceRefPrefix && !ref.startsWith(`${spaceRefPrefix}/`))) return false
+    }
     if (query) {
-      const hay = `${it.title} ${it.notes || ''} ${it.listTitle || ''}`.toLowerCase()
+      const hay = `${it.title} ${it.notes || ''} ${it.listTitle || ''} ${it.spaceRef || ''}`.toLowerCase()
       if (!hay.includes(query)) return false
     }
     if (bucketFilter === 'overdue') return it.overdue
@@ -660,6 +749,7 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
       dueDate = formatDateLocal(new Date(remindAt))
     }
     const listId = resolveListId(data, src.listId) ?? null
+    const assignee = src.assignee === 'agent' ? 'agent' : 'human'
     const stamp = new Date().toISOString()
     return {
       id: uid('th'),
@@ -672,7 +762,13 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
       completed: false,
       completedAt: null,
       priority: typeof src.priority === 'number' ? src.priority : 0,
+      assignee,
+      agentPrompt: typeof src.agentPrompt === 'string' ? src.agentPrompt.trim() : '',
+      agentStatus: assignee === 'agent' ? 'idle' : 'idle',
+      rrule: typeof src.rrule === 'string' && src.rrule.trim() ? src.rrule.trim() : null,
+      scheduleId: null,
       ...(typeof src.spaceRef === 'string' && src.spaceRef.trim() ? { spaceRef: src.spaceRef.trim() } : {}),
+      ...(typeof src.spaceMountId === 'string' && src.spaceMountId.trim() ? { spaceMountId: src.spaceMountId.trim() } : {}),
       createdAt: stamp,
       updatedAt: stamp
     }
@@ -680,6 +776,7 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
 
   if (action === 'create') {
     const item = buildNewItem(args)
+    await syncItemSchedule(item, now)
     data.items.unshift(item)
     await saveData(data)
     await pushSingleItemToApple(data, meta, item)
@@ -692,6 +789,7 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
     const created = []
     for (const raw of rawItems) {
       const item = buildNewItem(raw)
+      await syncItemSchedule(item, now)
       data.items.unshift(item)
       created.push(item)
     }
@@ -749,8 +847,30 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
       item.manualBucket = args.bucket
     }
     if (typeof args.priority === 'number') item.priority = args.priority
-    if (typeof args.spaceRef === 'string') item.spaceRef = args.spaceRef.trim() || undefined
+    if ('spaceRef' in args) {
+      const sr = typeof args.spaceRef === 'string' ? args.spaceRef.trim() : ''
+      if (sr) item.spaceRef = sr
+      else delete item.spaceRef
+    }
+    if ('spaceMountId' in args) {
+      const sm = typeof args.spaceMountId === 'string' ? args.spaceMountId.trim() : ''
+      if (sm) item.spaceMountId = sm
+      else delete item.spaceMountId
+    }
+    if (args.assignee === 'human' || args.assignee === 'agent') {
+      item.assignee = args.assignee
+    }
+    if (typeof args.agentPrompt === 'string') {
+      item.agentPrompt = args.agentPrompt.trim()
+    }
+    if (args.agentStatus === 'idle' || args.agentStatus === 'scheduled' || args.agentStatus === 'review' || args.agentStatus === 'done') {
+      item.agentStatus = args.agentStatus
+    }
+    if ('rrule' in args) {
+      item.rrule = typeof args.rrule === 'string' && args.rrule.trim() ? args.rrule.trim() : null
+    }
     item.updatedAt = new Date().toISOString()
+    await syncItemSchedule(item, now)
     await saveData(data)
     await pushSingleItemToApple(data, meta, item)
     return { ok: true, action: 'updated', item: enrichItem(item, listById, now) }
@@ -761,6 +881,7 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
     item.completed = completed
     item.completedAt = completed ? new Date().toISOString() : null
     item.updatedAt = new Date().toISOString()
+    await syncItemSchedule(item, now)
     await saveData(data)
     const mapping = meta.externalMap[item.id]
     if (mapping && mapping.externalId) {
@@ -796,12 +917,14 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
       }
     }
     item.updatedAt = new Date().toISOString()
+    await syncItemSchedule(item, now)
     await saveData(data)
     await pushSingleItemToApple(data, meta, item)
     return { ok: true, action: 'moved', item: enrichItem(item, listById, now) }
   }
 
   if (action === 'delete') {
+    await removeItemSchedule(item)
     data.items.splice(idx, 1)
     await saveData(data)
     await deleteSingleItemFromApple(meta, id)
