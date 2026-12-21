@@ -1,17 +1,34 @@
 /**
  * Prism Things 扩展主逻辑（运行于 Chromium 沙箱，仅通过 globalThis.prism 宿主 API 通信）。
- * - 混合双层存储：业务真源落主空间 Vault（Things/tasks.json + 人类可读 Things/Things.md），
+ * - 混合双层存储：业务真源落主空间 Vault（Things/tasks.json + 双向 Things.md + Things.base + Things.ics），
  *   同步游标与外部映射表存 prism.storage（绝不污染手机提醒事项备注正文）。
  * - 三栏时间地平线：today（逾期或今日） / week（本周内） / later（稍后/待办池）。
- * - 跨设备同步：Phase 1 接入 macOS 原生 Apple EventKit 双向增量同步 + 今日日历只读；预留 Adapter 扩展点。
+ * - 跨设备同步：macOS 原生 Apple EventKit（提醒双向 + 日历时间块回写）+ 跨平台标准 CalDAV Adapter。
  */
+import {
+  deleteCalDavVTodo,
+  pullCalDavCollection,
+  pushCalDavVTodo,
+  serializeIcsFeed
+} from './caldav.js'
+import {
+  reconcileMarkdownEdits,
+  renderTaskCardMarkdown,
+  renderThingsBaseYaml,
+  renderThingsMarkdown
+} from './markdownMirror.js'
+
 const prism = globalThis.prism
 
 const TASKS_FILE = 'tasks.json'
 const MARKDOWN_FILE = 'Things.md'
+const BASE_FILE = 'Things.base'
+const ICS_FILE = 'Things.ics'
 const STORAGE_FALLBACK_KEY = 'things_data_v1'
 const SYNC_META_KEY = 'things_sync_meta_v1'
 const CALENDAR_CACHE_KEY = 'things_calendar_today_v1'
+const CALDAV_CONFIG_KEY = 'things_caldav_cfg_v1'
+const MD_SIG_KEY = 'things_md_sig_v1'
 const TOMBSTONE_TTL_MS = 30 * 24 * 60 * 60 * 1000
 
 const DEFAULT_LISTS = [
@@ -124,7 +141,20 @@ function emptyStore() {
   }
 }
 
+function quickSig(text) {
+  let h = 2166136261
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return `${text.length}:${(h >>> 0).toString(16)}`
+}
+
+const MD_HELPERS = { deriveBucket, formatDateLocal, todayDateStr, uid }
+
 async function loadData() {
+  let loaded = null
+  let storageKind = 'vault'
   try {
     const res = await prism.vault.read(TASKS_FILE)
     if (res && res.ok && res.exists && typeof res.content === 'string' && res.content.trim()) {
@@ -133,81 +163,51 @@ async function loadData() {
         if (!Array.isArray(parsed.lists) || parsed.lists.length === 0) {
           parsed.lists = DEFAULT_LISTS.map((l) => ({ ...l }))
         }
-        return { data: parsed, storageKind: 'vault' }
+        loaded = parsed
       }
     }
   } catch {
     /* 无可写 Vault 或首次初始化，回退 storage */
   }
-  try {
-    const cached = await prism.storage.get(STORAGE_FALLBACK_KEY)
-    if (cached && Array.isArray(cached.items)) {
-      if (!Array.isArray(cached.lists) || cached.lists.length === 0) {
-        cached.lists = DEFAULT_LISTS.map((l) => ({ ...l }))
+  if (!loaded) {
+    try {
+      const cached = await prism.storage.get(STORAGE_FALLBACK_KEY)
+      if (cached && Array.isArray(cached.items)) {
+        if (!Array.isArray(cached.lists) || cached.lists.length === 0) {
+          cached.lists = DEFAULT_LISTS.map((l) => ({ ...l }))
+        }
+        loaded = cached
+        storageKind = 'storage'
       }
-      return { data: cached, storageKind: 'storage' }
+    } catch {
+      /* ignore */
     }
-  } catch {
-    /* ignore */
   }
-  return { data: emptyStore(), storageKind: 'vault' }
-}
+  const data = loaded || emptyStore()
 
-function renderThingsMarkdown(data) {
-  const now = new Date()
-  const listById = new Map(data.lists.map((l) => [l.id, l]))
-  const active = data.items.filter((it) => !it.completed)
-  const completed = data.items
-    .filter((it) => it.completed)
-    .sort((a, b) => (b.completedAt || b.updatedAt || '').localeCompare(a.completedAt || a.updatedAt || ''))
-    .slice(0, 20)
-
-  const buckets = { today: [], week: [], later: [] }
-  for (const it of active) {
-    buckets[deriveBucket(it, now)].push(it)
-  }
-
-  const fmtItem = (it) => {
-    const check = it.completed ? 'x' : ' '
-    const tags = []
-    const list = it.listId ? listById.get(it.listId) : null
-    if (list) tags.push(`#${list.title}`)
-    if (it.dueDate) tags.push(`📅 ${it.dueDate}`)
-    if (it.remindAt) {
-      const dt = new Date(it.remindAt)
-      if (!Number.isNaN(dt.getTime())) tags.push(`⏰ ${pad2(dt.getHours())}:${pad2(dt.getMinutes())}`)
-    }
-    if (it.spaceRef) tags.push(`[[${it.spaceRef}]]`)
-    if (it.assignee === 'agent') {
-      tags.push(it.agentStatus === 'review' ? '🤖待审阅' : '🤖Prism代办')
-    }
-    const suffix = tags.length > 0 ? `  ${tags.join(' ')}` : ''
-    const lines = [`- [${check}] ${it.title}${suffix}`]
-    if (it.notes) {
-      for (const line of String(it.notes).split('\n').slice(0, 6)) {
-        if (line.trim()) lines.push(`  > ${line}`)
+  // 双向 Things.md 反向吸收：若用户在 Obsidian/Prism 文档内编辑了 Things.md，自动吸收回 tasks.json
+  if (storageKind === 'vault') {
+    try {
+      const mdRes = await prism.vault.read(MARKDOWN_FILE)
+      if (mdRes && mdRes.ok && mdRes.exists && typeof mdRes.content === 'string' && mdRes.content.trim()) {
+        const curSig = quickSig(mdRes.content)
+        const lastSig = await prism.storage.get(MD_SIG_KEY).catch(() => null)
+        if (lastSig && curSig !== lastSig) {
+          const rec = reconcileMarkdownEdits(data, mdRes.content, MD_HELPERS)
+          if (rec.changed) {
+            await saveData(data)
+            prism.log(`absorbed Things.md edits: toggled=${rec.toggled}, added=${rec.added}`)
+          } else {
+            await prism.storage.set(MD_SIG_KEY, curSig).catch(() => undefined)
+          }
+        }
       }
+    } catch {
+      /* 静默容错 */
     }
-    return lines.join('\n')
   }
 
-  const section = (title, arr) => {
-    if (arr.length === 0) return `## ${title}\n\n_暂无事项_\n`
-    return `## ${title} (${arr.length})\n\n${arr.map(fmtItem).join('\n')}\n`
-  }
-
-  return [
-    '# Things 提醒事项',
-    '',
-    `> 自动生成自 Prism Things（${formatDateLocal(now)} ${pad2(now.getHours())}:${pad2(now.getMinutes())}），结构化真源位于 \`tasks.json\`。`,
-    '',
-    section('今天', buckets.today),
-    section('本周', buckets.week),
-    section('稍后', buckets.later),
-    completed.length > 0 ? section('最近完成', completed) : ''
-  ]
-    .filter(Boolean)
-    .join('\n')
+  return { data, storageKind }
 }
 
 async function saveData(data) {
@@ -217,7 +217,11 @@ async function saveData(data) {
     const r1 = await prism.vault.write(TASKS_FILE, JSON.stringify(data, null, 2))
     if (r1 && r1.ok) {
       savedToVault = true
-      await prism.vault.write(MARKDOWN_FILE, renderThingsMarkdown(data)).catch(() => undefined)
+      const md = renderThingsMarkdown(data, MD_HELPERS)
+      await prism.vault.write(MARKDOWN_FILE, md).catch(() => undefined)
+      await prism.storage.set(MD_SIG_KEY, quickSig(md)).catch(() => undefined)
+      await prism.vault.write(ICS_FILE, serializeIcsFeed(data)).catch(() => undefined)
+      await prism.vault.write(BASE_FILE, renderThingsBaseYaml()).catch(() => undefined)
     }
   } catch {
     /* 写 Vault 失败回退 storage */
@@ -226,6 +230,21 @@ async function saveData(data) {
     await prism.storage.set(STORAGE_FALLBACK_KEY, data)
   }
   return { savedToVault }
+}
+
+async function materializeBaseCards(data) {
+  const now = new Date()
+  const listById = new Map((data.lists || []).map((l) => [l.id, l.title]))
+  const active = (data.items || []).filter((i) => !i.completed).slice(0, 60)
+  let written = 0
+  for (const item of active) {
+    const bucket = deriveBucket(item, now)
+    const md = renderTaskCardMarkdown(item, bucket, item.listId ? listById.get(item.listId) : '')
+    const r = await prism.vault.write(`cards/${item.id}.md`, md).catch(() => null)
+    if (r && r.ok) written += 1
+  }
+  await prism.vault.write(BASE_FILE, renderThingsBaseYaml()).catch(() => undefined)
+  return { written, baseFile: BASE_FILE }
 }
 
 async function loadSyncMeta() {
@@ -347,6 +366,144 @@ async function removeItemSchedule(item) {
   if (!prism.schedules || !item || !item.scheduleId) return
   await prism.schedules.remove(item.scheduleId).catch(() => undefined)
   item.scheduleId = null
+}
+
+// ---- 日历时间块回写（Prism Things 专属子日历，不污染主日历） ----
+
+async function syncItemTimeBlock(item) {
+  if (!prism.calendar || !prism.calendar.upsertEvent) return
+  const mins = typeof item.timeBlockMinutes === 'number' && item.timeBlockMinutes > 0 ? Math.min(480, Math.round(item.timeBlockMinutes)) : 0
+  const startIso = item.remindAt || null
+  if (!mins || !startIso || item.completed) {
+    if (item.calendarEventId) {
+      await prism.calendar.removeEvent(item.calendarEventId).catch(() => undefined)
+      item.calendarEventId = null
+    }
+    item.timeBlockStart = null
+    return
+  }
+  const start = new Date(startIso)
+  if (Number.isNaN(start.getTime())) return
+  const end = new Date(start.getTime() + mins * 60_000)
+  item.timeBlockStart = start.toISOString()
+  try {
+    const res = await prism.calendar.upsertEvent({
+      ...(item.calendarEventId ? { id: item.calendarEventId } : {}),
+      title: item.title,
+      start: start.toISOString(),
+      end: end.toISOString(),
+      notes: item.notes || '',
+      url: item.spaceRef ? `prism://space/${encodeURI(item.spaceRef)}` : null,
+      calendarTitle: 'Prism Things'
+    })
+    if (res && res.ok && res.event && res.event.id) {
+      item.calendarEventId = res.event.id
+    }
+  } catch {
+    /* 非 macOS 或未授权日历写入时静默保留本地 timeBlockStart（Things.ics 仍会包含该 VEVENT） */
+  }
+}
+
+async function removeItemTimeBlock(item) {
+  if (!prism.calendar || !prism.calendar.removeEvent || !item || !item.calendarEventId) return
+  await prism.calendar.removeEvent(item.calendarEventId).catch(() => undefined)
+  item.calendarEventId = null
+}
+
+// ---- 跨平台 CalDAV 配置与双向同步 ----
+
+async function loadCalDavConfig() {
+  try {
+    const cfg = await prism.storage.get(CALDAV_CONFIG_KEY)
+    if (cfg && typeof cfg === 'object') {
+      return {
+        enabled: cfg.enabled === true,
+        url: typeof cfg.url === 'string' ? cfg.url : '',
+        username: typeof cfg.username === 'string' ? cfg.username : '',
+        password: typeof cfg.password === 'string' ? cfg.password : ''
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  return { enabled: false, url: '', username: '', password: '' }
+}
+
+async function syncWithCalDav() {
+  const cfg = await loadCalDavConfig()
+  if (!cfg.enabled || !cfg.url) return { ok: false, skipped: true, reason: '未启用 CalDAV 同步' }
+  const { data } = await loadData()
+  const listById = new Map((data.lists || []).map((l) => [l.id, l.title]))
+  const pulled = await pullCalDavCollection(prism, cfg, { component: 'VTODO' })
+  if (!pulled.ok) return pulled
+
+  const stats = { pulled: 0, pushed: 0, updatedFromRemote: 0 }
+  const localById = new Map((data.items || []).map((i) => [i.id, i]))
+
+  for (const rt of pulled.todos || []) {
+    const cleanId = String(rt.id || '').replace(/@prism-things$/, '')
+    const local = localById.get(cleanId)
+    if (!local) {
+      const listMatch = rt.listTitle
+        ? data.lists.find((l) => l.title.toLowerCase() === rt.listTitle.toLowerCase())
+        : null
+      const created = {
+        id: cleanId || uid('th'),
+        title: rt.title || '(无标题)',
+        notes: rt.notes || '',
+        dueDate: rt.dueDate || null,
+        remindAt: rt.remindAt || null,
+        manualBucket: null,
+        listId: listMatch ? listMatch.id : null,
+        completed: Boolean(rt.completed),
+        completedAt: rt.completedAt || null,
+        priority: rt.priority || 0,
+        assignee: 'human',
+        agentPrompt: '',
+        agentStatus: 'idle',
+        rrule: null,
+        scheduleId: null,
+        createdAt: rt.lastModified || new Date().toISOString(),
+        updatedAt: rt.lastModified || new Date().toISOString()
+      }
+      data.items.push(created)
+      localById.set(created.id, created)
+      stats.pulled += 1
+    } else {
+      const rTs = Date.parse(rt.lastModified || '') || 0
+      const lTs = Date.parse(local.updatedAt || '') || 0
+      if (rTs > lTs) {
+        local.title = rt.title || local.title
+        local.notes = rt.notes || ''
+        local.dueDate = rt.dueDate || null
+        local.remindAt = rt.remindAt || null
+        local.completed = Boolean(rt.completed)
+        local.completedAt = rt.completedAt || null
+        local.updatedAt = rt.lastModified || new Date().toISOString()
+        stats.updatedFromRemote += 1
+      }
+    }
+  }
+
+  for (const item of data.items || []) {
+    if (!item.completed) {
+      const p = await pushCalDavVTodo(prism, cfg, item, item.listId ? listById.get(item.listId) : undefined).catch(() => null)
+      if (p && p.ok) stats.pushed += 1
+    }
+  }
+
+  await saveData(data)
+  // 拉取今日 CalDAV 日历事件作为非 macOS 日历补充
+  const now = new Date()
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0).toISOString()
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59).toISOString()
+  const evRes = await pullCalDavCollection(prism, cfg, { component: 'VEVENT', start, end }).catch(() => null)
+  if (evRes && evRes.ok && Array.isArray(evRes.events) && evRes.events.length > 0) {
+    await prism.storage
+      .set(CALENDAR_CACHE_KEY, { date: todayDateStr(now), fetchedAt: new Date().toISOString(), events: evRes.events })
+      .catch(() => undefined)
+  }
+  return { ok: true, adapter: 'caldav', stats }
 }
 
 // ---- Apple EventKit 同步适配器（SyncAdapter 抽象） ----
@@ -767,6 +924,9 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
       agentStatus: assignee === 'agent' ? 'idle' : 'idle',
       rrule: typeof src.rrule === 'string' && src.rrule.trim() ? src.rrule.trim() : null,
       scheduleId: null,
+      timeBlockMinutes: typeof src.timeBlockMinutes === 'number' && src.timeBlockMinutes > 0 ? Math.min(480, Math.round(src.timeBlockMinutes)) : 0,
+      timeBlockStart: null,
+      calendarEventId: null,
       ...(typeof src.spaceRef === 'string' && src.spaceRef.trim() ? { spaceRef: src.spaceRef.trim() } : {}),
       ...(typeof src.spaceMountId === 'string' && src.spaceMountId.trim() ? { spaceMountId: src.spaceMountId.trim() } : {}),
       createdAt: stamp,
@@ -774,12 +934,22 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
     }
   }
 
+  if (action === 'exportBase') {
+    const res = await materializeBaseCards(data)
+    return { ok: true, action: 'exportedBase', ...res }
+  }
+
   if (action === 'create') {
     const item = buildNewItem(args)
     await syncItemSchedule(item, now)
+    await syncItemTimeBlock(item)
     data.items.unshift(item)
     await saveData(data)
     await pushSingleItemToApple(data, meta, item)
+    const caldav = await loadCalDavConfig()
+    if (caldav.enabled && caldav.url) {
+      await pushCalDavVTodo(prism, caldav, item, item.listId ? listById.get(item.listId)?.title : undefined).catch(() => undefined)
+    }
     return { ok: true, action: 'created', item: enrichItem(item, listById, now) }
   }
 
@@ -790,6 +960,7 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
     for (const raw of rawItems) {
       const item = buildNewItem(raw)
       await syncItemSchedule(item, now)
+      await syncItemTimeBlock(item)
       data.items.unshift(item)
       created.push(item)
     }
@@ -869,10 +1040,18 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
     if ('rrule' in args) {
       item.rrule = typeof args.rrule === 'string' && args.rrule.trim() ? args.rrule.trim() : null
     }
+    if ('timeBlockMinutes' in args && typeof args.timeBlockMinutes === 'number') {
+      item.timeBlockMinutes = args.timeBlockMinutes > 0 ? Math.min(480, Math.round(args.timeBlockMinutes)) : 0
+    }
     item.updatedAt = new Date().toISOString()
     await syncItemSchedule(item, now)
+    await syncItemTimeBlock(item)
     await saveData(data)
     await pushSingleItemToApple(data, meta, item)
+    const caldav = await loadCalDavConfig()
+    if (caldav.enabled && caldav.url) {
+      await pushCalDavVTodo(prism, caldav, item, item.listId ? listById.get(item.listId)?.title : undefined).catch(() => undefined)
+    }
     return { ok: true, action: 'updated', item: enrichItem(item, listById, now) }
   }
 
@@ -882,6 +1061,7 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
     item.completedAt = completed ? new Date().toISOString() : null
     item.updatedAt = new Date().toISOString()
     await syncItemSchedule(item, now)
+    await syncItemTimeBlock(item)
     await saveData(data)
     const mapping = meta.externalMap[item.id]
     if (mapping && mapping.externalId) {
@@ -918,6 +1098,7 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
     }
     item.updatedAt = new Date().toISOString()
     await syncItemSchedule(item, now)
+    await syncItemTimeBlock(item)
     await saveData(data)
     await pushSingleItemToApple(data, meta, item)
     return { ok: true, action: 'moved', item: enrichItem(item, listById, now) }
@@ -925,9 +1106,14 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
 
   if (action === 'delete') {
     await removeItemSchedule(item)
+    await removeItemTimeBlock(item)
     data.items.splice(idx, 1)
     await saveData(data)
     await deleteSingleItemFromApple(meta, id)
+    const caldav = await loadCalDavConfig()
+    if (caldav.enabled && caldav.url) {
+      await deleteCalDavVTodo(prism, caldav, id).catch(() => undefined)
+    }
     return { ok: true, action: 'deleted', id }
   }
 
@@ -940,19 +1126,52 @@ prism.tools.handle('thingsSync', async (args = {}) => {
     const status = await prism.reminders.status().catch(() => ({ ok: false, supported: false }))
     const meta = await loadSyncMeta()
     const vaultInfo = await prism.vault.info().catch(() => ({ available: false }))
+    const caldav = await loadCalDavConfig()
     return {
       ok: true,
       eventKit: status,
+      caldav: { enabled: caldav.enabled, url: caldav.url, username: caldav.username, hasPassword: Boolean(caldav.password) },
       vault: vaultInfo,
       lastSyncAt: meta.lastSyncAt,
       lastError: meta.lastError,
       lastSummary: meta.lastSyncSummary
     }
   }
+  if (mode === 'configureCaldav') {
+    const prev = await loadCalDavConfig()
+    const next = {
+      enabled: typeof args.caldavEnabled === 'boolean' ? args.caldavEnabled : prev.enabled,
+      url: typeof args.caldavUrl === 'string' ? args.caldavUrl.trim() : prev.url,
+      username: typeof args.caldavUsername === 'string' ? args.caldavUsername.trim() : prev.username,
+      password: typeof args.caldavPassword === 'string' && args.caldavPassword ? args.caldavPassword : prev.password
+    }
+    await prism.storage.set(CALDAV_CONFIG_KEY, next)
+    return {
+      ok: true,
+      caldav: { enabled: next.enabled, url: next.url, username: next.username, hasPassword: Boolean(next.password) }
+    }
+  }
+  if (mode === 'exportIcs') {
+    const { data } = await loadData()
+    const ics = serializeIcsFeed(data)
+    const w = await prism.vault.write(ICS_FILE, ics).catch(() => ({ ok: false }))
+    return { ok: Boolean(w && w.ok), file: ICS_FILE, bytes: ics.length }
+  }
   if (mode === 'calendar') {
     return fetchTodayCalendarEvents()
   }
-  return syncWithAppleReminders()
+  const appleRes = await syncWithAppleReminders()
+  const caldavCfg = await loadCalDavConfig()
+  const caldavRes = caldavCfg.enabled && caldavCfg.url ? await syncWithCalDav() : null
+  if (appleRes.ok || (caldavRes && caldavRes.ok)) {
+    return {
+      ok: true,
+      apple: appleRes,
+      ...(caldavRes ? { caldav: caldavRes } : {}),
+      stats: appleRes.ok ? appleRes.stats : caldavRes.stats
+    }
+  }
+  return caldavRes || appleRes
 })
 
 prism.log('prism-things sandbox ready')

@@ -614,15 +614,57 @@
     padding: 0;
   }
   .swatch.active { box-shadow: 0 0 0 2px var(--prism-panel), 0 0 0 3.5px var(--prism-text); }
+
+  /* 同步与镜像设置弹层 */
+  .sync-popover {
+    position: absolute;
+    top: 46px;
+    left: 18px;
+    width: 328px;
+    padding: 14px;
+    border-radius: 12px;
+    background: var(--prism-panel);
+    border: 1px solid var(--prism-border);
+    box-shadow: var(--card-shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    z-index: 45;
+  }
+  .sync-section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 8px;
+    border-top: 1px solid color-mix(in srgb, var(--prism-border) 55%, transparent);
+  }
+  .sync-section:first-child { border-top: none; padding-top: 0; }
+  .sync-sec-title { font-size: 12px; font-weight: 600; color: var(--prism-text); }
+  .sync-sub { font-size: 11.5px; color: var(--prism-dim); line-height: 1.4; }
+  .field-input {
+    width: 100%;
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid var(--prism-border);
+    border-radius: 6px;
+    background: var(--prism-surface);
+    color: var(--prism-text);
+    font-size: 12px;
+    outline: none;
+  }
+  .field-input:focus { border-color: var(--prism-theme); background: var(--prism-panel); }
 </style>
 </head>
 <body>
 <div class="shell" id="app">
   <div class="topbar">
     <div class="topbar-left">
-      <button class="sync-pill" id="btnSync" title="与 macOS Apple 提醒事项和日历双向同步">
+      <button class="sync-pill" id="btnSync" title="立即双向同步系统提醒与日历">
         <span class="sync-dot" id="syncDot"></span>
         <span id="syncText">提醒事项</span>
+      </button>
+      <button class="icon-btn" id="btnSyncSettings" title="同步与 Vault 镜像设置（Apple / CalDAV / Bases / ICS）">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 .99-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51.99H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
     </div>
     <div class="topbar-right">
@@ -708,6 +750,18 @@
           <button type="button" class="chip-btn" id="btnClearTime">无</button>
         </div>
       </div>
+      <div class="meta-row" id="timeBlockRow">
+        <span class="meta-label">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 14h4"/></svg>
+          占坑
+        </span>
+        <div class="meta-controls">
+          <button type="button" class="chip-btn" data-tb="0">无</button>
+          <button type="button" class="chip-btn" data-tb="30">30分</button>
+          <button type="button" class="chip-btn" data-tb="60">60分</button>
+          <button type="button" class="chip-btn" data-tb="90">90分</button>
+        </div>
+      </div>
       <div class="meta-row">
         <span class="meta-label">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="4" width="16" height="16" rx="4"/></svg>
@@ -773,6 +827,33 @@
       <button type="button" class="btn-primary" id="btnCreateList">新建清单</button>
     </div>
   </div>
+
+  <div class="sync-popover" id="syncPopover" style="display:none">
+    <div class="sync-section">
+      <div class="sync-sec-title">主空间 Folder-First 镜像（Things/）</div>
+      <div class="sync-sub">支持在 Things.md 内直接勾选/新增反向同步，自动维护 Things.ics 与 Prism Bases 视图。</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" class="chip-btn" id="btnOpenMd">打开 Things.md</button>
+        <button type="button" class="chip-btn" id="btnExportBase">生成并打开 Things.base</button>
+        <button type="button" class="chip-btn" id="btnExportIcs">刷新 Things.ics</button>
+      </div>
+    </div>
+    <div class="sync-section">
+      <div class="sync-sec-title">跨平台 CalDAV 同步（Fastmail / 本地 Radicale 等）</div>
+      <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--prism-text)">
+        <input type="checkbox" id="caldavEnabled" /> 启用 CalDAV VTODO / VEVENT 同步
+      </label>
+      <input class="field-input" id="caldavUrl" placeholder="集合 URL（如 https://caldav.fastmail.com/dav/calendars/user/...）" />
+      <div style="display:flex;gap:6px">
+        <input class="field-input" id="caldavUser" placeholder="用户名" />
+        <input class="field-input" id="caldavPass" type="password" placeholder="密码 / 应用密码" />
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:6px">
+        <button type="button" class="btn-ghost" id="btnCloseSyncPop">关闭</button>
+        <button type="button" class="btn-primary" id="btnSaveCaldav">保存并同步</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -801,6 +882,7 @@
     composerAssignee: 'human',
     composerSpaceRef: '',
     composerSpaceMountId: '',
+    composerTimeBlock: 0,
     spaceContext: null,
     scopeToCurrentSpace: false,
     newListColor: SWATCHES[0],
@@ -1014,6 +1096,9 @@
       const tone = it.overdue ? 'danger' : ''
       badges.push(`<span class="badge ${tone}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/></svg>${esc(fmtShortDate(it.dueDate))}</span>`)
     }
+    if (it.timeBlockMinutes > 0) {
+      badges.push(`<span class="badge">🗓️ ${it.timeBlockMinutes}分</span>`)
+    }
     if (it.assignee === 'agent') {
       const label = it.agentStatus === 'review' ? 'Prism 待审阅' : it.scheduleId ? 'Prism 已排程' : 'Prism 代办'
       badges.push(`<span class="badge theme">${esc(label)}</span>`)
@@ -1154,6 +1239,9 @@
     document.querySelectorAll('[data-assignee]').forEach((b) => {
       b.classList.toggle('active', b.getAttribute('data-assignee') === state.composerAssignee)
     })
+    document.querySelectorAll('[data-tb]').forEach((b) => {
+      b.classList.toggle('active', Number(b.getAttribute('data-tb')) === Number(state.composerTimeBlock || 0))
+    })
     document.getElementById('agentBox').style.display = state.composerAssignee === 'agent' ? 'flex' : 'none'
   }
 
@@ -1164,6 +1252,7 @@
     state.composerAssignee = item && item.assignee === 'agent' ? 'agent' : 'human'
     state.composerSpaceRef = item ? item.spaceRef || '' : ''
     state.composerSpaceMountId = item ? item.spaceMountId || '' : ''
+    state.composerTimeBlock = item ? Number(item.timeBlockMinutes || 0) : 0
     document.getElementById('fabNew').style.display = 'none'
     document.getElementById('composer').style.display = 'flex'
     document.getElementById('fTitle').value = item ? item.title : ''
@@ -1209,7 +1298,8 @@
       spaceMountId: state.composerSpaceMountId,
       assignee: state.composerAssignee,
       agentPrompt,
-      rrule
+      rrule,
+      timeBlockMinutes: state.composerTimeBlock
     }
     if (state.editingId) {
       await invoke('thingsMutate', { action: 'update', id: state.editingId, ...payload })
@@ -1235,6 +1325,57 @@
 
   function bindEvents() {
     document.getElementById('btnSync').addEventListener('click', () => runSync(false))
+    document.getElementById('btnSyncSettings').addEventListener('click', async () => {
+      const pop = document.getElementById('syncPopover')
+      const opening = pop.style.display === 'none'
+      pop.style.display = opening ? 'flex' : 'none'
+      if (opening) {
+        const st = await invoke('thingsSync', { mode: 'status' }).catch(() => null)
+        if (st && st.caldav) {
+          document.getElementById('caldavEnabled').checked = Boolean(st.caldav.enabled)
+          document.getElementById('caldavUrl').value = st.caldav.url || ''
+          document.getElementById('caldavUser').value = st.caldav.username || ''
+          document.getElementById('caldavPass').value = ''
+        }
+      }
+    })
+    document.getElementById('btnCloseSyncPop').addEventListener('click', () => {
+      document.getElementById('syncPopover').style.display = 'none'
+    })
+    document.getElementById('btnSaveCaldav').addEventListener('click', async () => {
+      await invoke('thingsSync', {
+        mode: 'configureCaldav',
+        caldavEnabled: document.getElementById('caldavEnabled').checked,
+        caldavUrl: document.getElementById('caldavUrl').value.trim(),
+        caldavUsername: document.getElementById('caldavUser').value.trim(),
+        caldavPassword: document.getElementById('caldavPass').value
+      })
+      document.getElementById('syncPopover').style.display = 'none'
+      await runSync(false)
+    })
+    document.getElementById('btnOpenMd').addEventListener('click', () => {
+      document.getElementById('syncPopover').style.display = 'none'
+      rpc('workspace.openSpaceRef', { relPath: 'Things/Things.md' }).catch(() => {})
+    })
+    document.getElementById('btnExportBase').addEventListener('click', async () => {
+      await invoke('thingsMutate', { action: 'exportBase' })
+      document.getElementById('syncPopover').style.display = 'none'
+      rpc('workspace.openSpaceRef', { relPath: 'Things/Things.base' }).catch(() => {})
+      notify('已更新 Things.base 与任务卡片', 'success')
+    })
+    document.getElementById('btnExportIcs').addEventListener('click', async () => {
+      const r = await invoke('thingsSync', { mode: 'exportIcs' })
+      if (r && r.ok) notify('已刷新 Things/Things.ics', 'success')
+    })
+    document.querySelectorAll('[data-tb]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.composerTimeBlock = Number(btn.getAttribute('data-tb')) || 0
+        if (state.composerTimeBlock > 0 && !document.getElementById('fTime').value) {
+          document.getElementById('fTime').value = '10:00'
+        }
+        renderComposerExtras()
+      })
+    })
     document.getElementById('btnScopeSpace').addEventListener('click', async () => {
       state.scopeToCurrentSpace = !state.scopeToCurrentSpace
       await refresh(false)

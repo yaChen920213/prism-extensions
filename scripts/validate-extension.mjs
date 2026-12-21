@@ -23,6 +23,7 @@ const BASE_PERMS = [
   'vault:data',
   'system:reminders',
   'system:calendar',
+  'system:calendar:write',
   'schedules:write'
 ]
 const NET_RE = /^net:(\*\.[a-z0-9][a-z0-9.-]{0,251}[a-z0-9]|[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?|localhost)$/
