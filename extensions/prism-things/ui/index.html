@@ -144,10 +144,26 @@
     grid-template-columns: 1.05fr 1fr 1fr;
   }
   .board.list-mode {
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-direction: column;
     max-width: 720px;
     width: 100%;
     margin: 0 auto;
+    overflow-y: auto;
+    padding: 8px 18px 88px;
+    gap: 14px;
+  }
+  .board.list-mode::-webkit-scrollbar { width: 5px; }
+  .board.list-mode::-webkit-scrollbar-thumb { background: var(--prism-border); border-radius: 999px; }
+  .board.list-mode .col {
+    border-right: none;
+    padding: 12px 6px 4px;
+    flex: none;
+  }
+  .board.list-mode .col-body {
+    overflow-y: visible;
+    padding-bottom: 4px;
+    padding-right: 0;
   }
   .col {
     display: flex;
@@ -1341,7 +1357,12 @@
     }
     document.getElementById('board').classList.toggle('list-mode', state.listMode)
     document.getElementById('btnCompleted').classList.toggle('active', state.includeCompleted)
-    document.getElementById('btnLayout').classList.toggle('active', state.listMode)
+    const layoutBtn = document.getElementById('btnLayout')
+    layoutBtn.classList.toggle('active', state.listMode)
+    layoutBtn.title = state.listMode ? '当前：竖向列表（点此切换三栏看板）' : '当前：三栏看板（点此切换竖向列表）'
+    layoutBtn.innerHTML = state.listMode
+      ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9.5h18"/><path d="M3 14.5h18"/></svg>'
+      : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="M15 4v16"/></svg>'
 
     const visible = state.items.filter((it) => {
       if (state.filterListId && it.listId !== state.filterListId) return false
