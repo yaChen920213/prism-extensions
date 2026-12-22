@@ -1,11 +1,14 @@
 {
   "manifestVersion": 1,
   "name": "prism-things",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "displayName": "提醒事项 (Things)",
-  "description": "三栏时间地平线 + 事件驱动哨兵（文件/网页/空间唤醒）+ 多模态拖入即捕获：主空间双向 Markdown/Bases/ICS 镜像、Apple 提醒与日历时间块双向同步、CalDAV 与 Agent 协同。",
+  "description": "多栏时间地平线（含日期时间段/统一时段/扁平子任务/优先级/全量 RFC 5545 重复与完成顺延）+ 事件驱动哨兵 + 多模态捕获：主空间双向 Markdown/Bases/ICS 镜像、Apple 提醒与日历双向同步、CalDAV 与 Agent 协同。",
   "author": "Prism Studio",
-  "industry": ["个人效率", "通用"],
+  "industry": [
+    "个人效率",
+    "通用"
+  ],
   "entry": "main.js",
   "dataDir": "Things",
   "skill": "SKILL.md",
@@ -13,9 +16,15 @@
     "entry": "ui/index.html",
     "title": "提醒事项",
     "icon": "check-square",
-    "placements": ["floating", "tab"],
+    "placements": [
+      "floating",
+      "tab"
+    ],
     "shortcut": "Mod+Shift+T",
-    "defaultSize": { "width": 1060, "height": 680 }
+    "defaultSize": {
+      "width": 1060,
+      "height": 680
+    }
   },
   "permissions": [
     "storage",
@@ -42,24 +51,58 @@
         "properties": {
           "bucket": {
             "type": "string",
-            "enum": ["all", "today", "week", "month", "quarter", "year", "later", "done", "overdue"],
+            "enum": [
+              "all",
+              "today",
+              "week",
+              "month",
+              "quarter",
+              "year",
+              "later",
+              "done",
+              "overdue"
+            ],
             "description": "时间桶过滤（缺省 all）"
           },
-          "listId": { "type": "string", "description": "按清单 ID 或名称过滤" },
+          "listId": {
+            "type": "string",
+            "description": "按清单 ID 或名称过滤"
+          },
           "assignee": {
             "type": "string",
-            "enum": ["all", "human", "agent"],
+            "enum": [
+              "all",
+              "human",
+              "agent"
+            ],
             "description": "按执行者过滤（all/human/agent）"
           },
           "triggerStatus": {
             "type": "string",
-            "enum": ["all", "watching", "triggered", "paused"],
+            "enum": [
+              "all",
+              "watching",
+              "triggered",
+              "paused"
+            ],
             "description": "按哨兵触发状态过滤"
           },
-          "spaceRef": { "type": "string", "description": "按关联空间目录前缀过滤" },
-          "query": { "type": "string", "description": "标题或备注关键词" },
-          "includeCompleted": { "type": "boolean", "description": "是否包含已完成项（缺省 false）" },
-          "includeCalendar": { "type": "boolean", "description": "是否附带今日系统日历日程（缺省 false）" }
+          "spaceRef": {
+            "type": "string",
+            "description": "按关联空间目录前缀过滤"
+          },
+          "query": {
+            "type": "string",
+            "description": "标题或备注关键词"
+          },
+          "includeCompleted": {
+            "type": "boolean",
+            "description": "是否包含已完成项（缺省 false）"
+          },
+          "includeCalendar": {
+            "type": "boolean",
+            "description": "是否附带今日系统日历日程（缺省 false）"
+          }
         }
       }
     },
@@ -78,6 +121,7 @@
               "batchCreate",
               "update",
               "complete",
+              "toggleSubtask",
               "moveBucket",
               "delete",
               "createList",
@@ -90,52 +134,145 @@
             ],
             "description": "操作类型"
           },
-          "id": { "type": "string", "description": "目标提醒 ID（修改/完成/移动/删除/哨兵动作必填）" },
-          "title": { "type": "string", "description": "提醒标题或清单名称" },
-          "notes": { "type": "string", "description": "备注正文（纯文本，可多行）" },
-          "dueDate": { "type": "string", "description": "截止日期 YYYY-MM-DD（空串清除）" },
-          "remindAt": { "type": "string", "description": "具体提醒 ISO 时间或 HH:MM（空串清除）" },
-          "timeBlockMinutes": { "type": "number", "description": "日历时间块时长（分钟，0 清除）" },
+          "id": {
+            "type": "string",
+            "description": "目标提醒 ID（修改/完成/移动/删除/哨兵动作必填）"
+          },
+          "title": {
+            "type": "string",
+            "description": "提醒标题或清单名称"
+          },
+          "notes": {
+            "type": "string",
+            "description": "备注正文（纯文本，可多行）"
+          },
+          "startDate": {
+            "type": "string",
+            "description": "开始日期 YYYY-MM-DD（用于跨天时间段，空串清除）"
+          },
+          "dueDate": {
+            "type": "string",
+            "description": "截止日期 YYYY-MM-DD（空串清除）"
+          },
+          "remindAt": {
+            "type": "string",
+            "description": "具体开始时间 ISO 或 HH:MM（空串清除）"
+          },
+          "endTime": {
+            "type": "string",
+            "description": "当日结束时间 HH:MM（用于当日时间段，空串清除）"
+          },
+          "timeBlockMinutes": {
+            "type": "number",
+            "description": "日历时间块时长（分钟，0 清除）"
+          },
           "bucket": {
             "type": "string",
-            "enum": ["today", "week", "month", "quarter", "year", "later"],
+            "enum": [
+              "today",
+              "week",
+              "month",
+              "quarter",
+              "year",
+              "later"
+            ],
             "description": "目标时间桶（稍后/本年/本季度/本月/本周/今天）"
           },
-          "listId": { "type": "string", "description": "清单 ID 或清单名称（如 Personal / Work）" },
-          "color": { "type": "string", "description": "新建清单颜色（#RRGGBB）" },
-          "completed": { "type": "boolean", "description": "完成状态（complete 动作使用，缺省 true）" },
-          "priority": { "type": "number", "description": "优先级 0 无 / 1 高 / 5 中 / 9 低" },
-          "spaceRef": { "type": "string", "description": "关联的 Prism 空间相对路径（文件或目录）" },
-          "spaceMountId": { "type": "string", "description": "关联的 Prism 空间挂载 ID" },
+          "listId": {
+            "type": "string",
+            "description": "清单 ID 或清单名称（如 Personal / Work）"
+          },
+          "color": {
+            "type": "string",
+            "description": "新建清单颜色（#RRGGBB）"
+          },
+          "completed": {
+            "type": "boolean",
+            "description": "完成状态（complete 动作使用，缺省 true）"
+          },
+          "priority": {
+            "type": "number",
+            "description": "优先级 0 无 / 1 高 / 5 中 / 9 低"
+          },
+          "subtasks": {
+            "type": "array",
+            "description": "扁平子任务清单 [{ id?, title, completed? }]",
+            "items": {
+              "type": "object"
+            }
+          },
+          "subtaskId": {
+            "type": "string",
+            "description": "toggleSubtask 目标子任务 ID"
+          },
+          "repeatMode": {
+            "type": "string",
+            "enum": [
+              "schedule",
+              "completion"
+            ],
+            "description": "重复基准：schedule 固定日程 / completion 按完成日顺延"
+          },
+          "spaceRef": {
+            "type": "string",
+            "description": "关联的 Prism 空间相对路径（文件或目录）"
+          },
+          "spaceMountId": {
+            "type": "string",
+            "description": "关联的 Prism 空间挂载 ID"
+          },
           "assignee": {
             "type": "string",
-            "enum": ["human", "agent"],
+            "enum": [
+              "human",
+              "agent"
+            ],
             "description": "执行者：human 提醒人 / agent 到点由 Prism 自动执行"
           },
-          "agentPrompt": { "type": "string", "description": "assignee=agent 时交给 Prism 的执行指令" },
+          "agentPrompt": {
+            "type": "string",
+            "description": "assignee=agent 时交给 Prism 的执行指令"
+          },
           "agentStatus": {
             "type": "string",
-            "enum": ["idle", "scheduled", "review", "done"],
+            "enum": [
+              "idle",
+              "scheduled",
+              "review",
+              "done"
+            ],
             "description": "Agent 执行状态（后台跑完后回写 review）"
           },
-          "rrule": { "type": "string", "description": "周期规则（daily@09:00 / weekly:5@17:00 / every:6h）" },
+          "rrule": {
+            "type": "string",
+            "description": "标准 RFC 5545 RRULE（如 FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR）或定时简写"
+          },
           "trigger": {
             "type": "object",
             "description": "事件哨兵配置（null 清除）：kind=file|world|space，condition 人话条件，relDir/url/extensions/interval/once"
           },
-          "evidence": { "type": "string", "description": "fireTrigger / heartbeatTrigger 附带的命中证据或巡检摘要" },
+          "evidence": {
+            "type": "string",
+            "description": "fireTrigger / heartbeatTrigger 附带的命中证据或巡检摘要"
+          },
           "visibleColumns": {
             "type": "array",
             "description": "savePrefs 保存可见列清单（later/year/quarter/month/week/today/done）",
-            "items": { "type": "string" }
+            "items": {
+              "type": "string"
+            }
           },
           "items": {
             "type": "array",
             "description": "batchCreate 批量待办列表",
-            "items": { "type": "object" }
+            "items": {
+              "type": "object"
+            }
           }
         },
-        "required": ["action"]
+        "required": [
+          "action"
+        ]
       }
     },
     {
@@ -146,19 +283,43 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "text": { "type": "string", "description": "粘贴的文本、聊天记录、语音转写或链接" },
-          "url": { "type": "string", "description": "可选网页 URL" },
-          "fileName": { "type": "string", "description": "拖入或粘贴的原始文件名" },
-          "mimeType": { "type": "string", "description": "文件 MIME 类型" },
-          "dataUrl": { "type": "string", "description": "二进制附件 base64 dataUrl（落盘至 Things/drops/）" },
+          "text": {
+            "type": "string",
+            "description": "粘贴的文本、聊天记录、语音转写或链接"
+          },
+          "url": {
+            "type": "string",
+            "description": "可选网页 URL"
+          },
+          "fileName": {
+            "type": "string",
+            "description": "拖入或粘贴的原始文件名"
+          },
+          "mimeType": {
+            "type": "string",
+            "description": "文件 MIME 类型"
+          },
+          "dataUrl": {
+            "type": "string",
+            "description": "二进制附件 base64 dataUrl（落盘至 Things/drops/）"
+          },
           "imageDataUrls": {
             "type": "array",
             "description": "供视觉模型解析的图片 dataUrl 列表（最多 4 张）",
-            "items": { "type": "string" }
+            "items": {
+              "type": "string"
+            }
           },
           "defaultBucket": {
             "type": "string",
-            "enum": ["today", "week", "month", "quarter", "year", "later"],
+            "enum": [
+              "today",
+              "week",
+              "month",
+              "quarter",
+              "year",
+              "later"
+            ],
             "description": "默认落入时间桶"
           },
           "spaceContext": {
@@ -178,13 +339,31 @@
         "properties": {
           "mode": {
             "type": "string",
-            "enum": ["sync", "status", "calendar", "configureCaldav", "exportIcs"],
+            "enum": [
+              "sync",
+              "status",
+              "calendar",
+              "configureCaldav",
+              "exportIcs"
+            ],
             "description": "sync 双向同步 / status 查状态 / calendar 刷今日日历 / configureCaldav 配 CalDAV / exportIcs 导出 ICS"
           },
-          "caldavEnabled": { "type": "boolean", "description": "是否启用 CalDAV 跨平台同步" },
-          "caldavUrl": { "type": "string", "description": "CalDAV 集合 URL" },
-          "caldavUsername": { "type": "string", "description": "CalDAV 用户名" },
-          "caldavPassword": { "type": "string", "description": "CalDAV 密码或应用专用密码" }
+          "caldavEnabled": {
+            "type": "boolean",
+            "description": "是否启用 CalDAV 跨平台同步"
+          },
+          "caldavUrl": {
+            "type": "string",
+            "description": "CalDAV 集合 URL"
+          },
+          "caldavUsername": {
+            "type": "string",
+            "description": "CalDAV 用户名"
+          },
+          "caldavPassword": {
+            "type": "string",
+            "description": "CalDAV 密码或应用专用密码"
+          }
         }
       }
     }

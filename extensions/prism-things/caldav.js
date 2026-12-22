@@ -69,10 +69,16 @@ export function serializeVTodo(item, listTitle) {
   if (item.notes) lines.push(`DESCRIPTION:${escapeIcsText(item.notes)}`)
   if (listTitle) lines.push(`CATEGORIES:${escapeIcsText(listTitle)}`)
   if (item.priority) lines.push(`PRIORITY:${Number(item.priority)}`)
+  if (item.startDate) {
+    lines.push(`DTSTART;VALUE=DATE:${formatDateValue(item.startDate)}`)
+  }
   if (item.remindAt) {
     lines.push(`DUE:${formatUtcStamp(item.remindAt)}`)
   } else if (item.dueDate) {
     lines.push(`DUE;VALUE=DATE:${formatDateValue(item.dueDate)}`)
+  }
+  if (typeof item.rrule === 'string' && /^FREQ=/i.test(item.rrule.trim())) {
+    lines.push(`RRULE:${item.rrule.trim().toUpperCase()}`)
   }
   if (item.completed && item.completedAt) {
     lines.push(`COMPLETED:${formatUtcStamp(item.completedAt)}`)
@@ -145,6 +151,7 @@ export function parseIcsComponents(icsText) {
       continue
     }
     if (line === 'END:VTODO' && cur && kind === 'VTODO') {
+      const start = parseIcsDate(cur.DTSTART)
       const due = parseIcsDate(cur.DUE)
       const comp = parseIcsDate(cur.COMPLETED)
       const mod = parseIcsDate(cur['LAST-MODIFIED'] || cur.DTSTAMP)
@@ -152,8 +159,10 @@ export function parseIcsComponents(icsText) {
         id: cur.UID || '',
         title: unescapeIcsText(cur.SUMMARY || ''),
         notes: unescapeIcsText(cur.DESCRIPTION || ''),
+        startDate: start ? start.dateOnly : null,
         dueDate: due ? due.dateOnly : null,
         remindAt: due ? due.iso : null,
+        rrule: cur.RRULE ? String(cur.RRULE).trim() : null,
         completed: String(cur.STATUS || '').toUpperCase() === 'COMPLETED',
         completedAt: comp ? comp.iso : null,
         priority: Number(cur.PRIORITY || 0) || 0,

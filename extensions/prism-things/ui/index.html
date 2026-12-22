@@ -472,6 +472,48 @@
   }
   .badge.amber { background: var(--amber-bg); color: var(--amber-fg); }
   .badge.danger { background: var(--danger-bg); color: var(--danger-fg); }
+  .badge.prio-high { background: var(--danger-bg); color: var(--danger-fg); font-weight: 600; }
+  .badge.prio-med { background: var(--amber-bg); color: var(--amber-fg); font-weight: 500; }
+  .badge.prio-low { background: var(--tag-bg); color: var(--prism-dim); }
+  .badge.sub-badge { cursor: pointer; }
+  .badge.sub-badge:hover { background: var(--prism-panel2); color: var(--prism-text); }
+  .badge.sub-badge.all-done { background: color-mix(in srgb, #22c55e 14%, transparent); color: #16a34a; }
+  [data-theme="dark"] .badge.sub-badge.all-done { color: #4ade80; }
+  .card-subtasks {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--prism-border-faint, var(--prism-border));
+  }
+  .card-sub-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    color: var(--prism-text);
+    cursor: pointer;
+    padding: 1px 0;
+  }
+  .card-sub-row.done { color: var(--prism-dim); text-decoration: line-through; opacity: 0.7; }
+  .card-sub-box {
+    width: 13px;
+    height: 13px;
+    border-radius: 4px;
+    border: 1.5px solid color-mix(in srgb, var(--prism-dim) 55%, transparent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: transparent;
+    color: transparent;
+  }
+  .card-sub-row.done .card-sub-box {
+    background: var(--prism-accent);
+    border-color: var(--prism-accent);
+    color: var(--prism-on-accent);
+  }
   .badge.theme { background: var(--prism-theme-soft); color: var(--prism-theme-text); }
   .badge.link { cursor: pointer; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .badge.link:hover { background: var(--prism-panel2); color: var(--prism-text); }
@@ -580,55 +622,26 @@
     position: absolute;
     right: 18px;
     top: 46px;
-    width: 372px;
+    width: 392px;
     max-height: calc(100% - 60px);
     overflow-y: auto;
-    border-radius: 14px;
+    border-radius: 16px;
     background: var(--prism-panel);
     border: 1px solid var(--prism-border);
     box-shadow: var(--card-shadow);
-    padding: 14px 16px 12px;
+    padding: 16px 18px 14px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 12px;
     z-index: 30;
   }
-  .agent-box {
+  .composer::-webkit-scrollbar { width: 5px; }
+  .composer::-webkit-scrollbar-thumb { background: var(--prism-border); border-radius: 999px; }
+
+  .composer-head {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: 8px 10px;
-    border-radius: 8px;
-    background: var(--prism-surface);
-  }
-  .agent-prompt {
-    width: 100%;
-    min-height: 44px;
-    resize: none;
-    border: 1px solid var(--prism-border);
-    border-radius: 6px;
-    background: var(--prism-panel);
-    color: var(--prism-text);
-    font-size: 12px;
-    line-height: 1.4;
-    padding: 6px 8px;
-    outline: none;
-  }
-  .agent-prompt:focus { border-color: var(--prism-theme); }
-  .space-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    max-width: 185px;
-    height: 24px;
-    padding: 0 7px;
-    border-radius: 6px;
-    background: var(--prism-surface);
-    color: var(--prism-text);
-    font-size: 11.5px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .composer-title {
     width: 100%;
@@ -636,56 +649,366 @@
     outline: none;
     background: transparent;
     color: var(--prism-text);
-    font-size: 14px;
-    font-weight: 500;
-    padding: 2px 0;
+    font-size: 15.5px;
+    font-weight: 600;
+    letter-spacing: -0.012em;
+    line-height: 1.35;
+    padding: 0;
   }
-  .composer-title::placeholder { color: var(--prism-dim); opacity: 0.65; }
+  .composer-title::placeholder { color: var(--prism-dim); opacity: 0.55; font-weight: 500; }
   .composer-notes {
     width: 100%;
-    min-height: 46px;
-    max-height: 110px;
+    min-height: 58px;
+    max-height: 180px;
     resize: none;
     border: none;
     outline: none;
     background: transparent;
     color: var(--prism-dim);
-    font-size: 12.5px;
-    line-height: 1.45;
+    font-size: 13px;
+    line-height: 1.55;
     padding: 0;
+    overflow-y: auto;
   }
-  .composer-notes::placeholder { color: var(--prism-dim); opacity: 0.55; }
+  .composer-notes::placeholder { color: var(--prism-dim); opacity: 0.48; }
 
-  .meta-rows {
+  /* 轻量 Checklist 子任务区（Things 3 扁平清单风格） */
+  .subtasks-wrap {
     display: flex;
     flex-direction: column;
-    border-top: 1px solid color-mix(in srgb, var(--prism-border) 60%, transparent);
+    gap: 2px;
     margin-top: 2px;
   }
-  .meta-row {
+  .subtask-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 26px;
+    padding: 1px 2px;
+    border-radius: 6px;
+  }
+  .subtask-row:hover { background: color-mix(in srgb, var(--prism-text) 3%, transparent); }
+  .subtask-check {
+    width: 14px;
+    height: 14px;
+    border-radius: 999px;
+    border: 1.5px solid color-mix(in srgb, var(--prism-dim) 50%, transparent);
+    background: transparent;
+    color: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 110ms ease, border-color 110ms ease;
+  }
+  .subtask-check:hover { border-color: var(--prism-text); }
+  .subtask-check.checked {
+    background: var(--prism-accent);
+    border-color: var(--prism-accent);
+    color: var(--prism-on-accent);
+  }
+  .subtask-input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--prism-text);
+    font-size: 12.5px;
+    line-height: 1.4;
+    padding: 2px 0;
+  }
+  .subtask-row.done .subtask-input {
+    color: var(--prism-dim);
+    text-decoration: line-through;
+    opacity: 0.65;
+  }
+  .subtask-del {
+    width: 20px;
+    height: 20px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--prism-dim);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0;
+    padding: 0;
+    flex-shrink: 0;
+  }
+  .subtask-row:hover .subtask-del,
+  .subtask-row:focus-within .subtask-del { opacity: 0.65; }
+  .subtask-del:hover { opacity: 1 !important; background: var(--prism-surface); color: var(--prism-text); }
+  .subtask-add-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 26px;
+    padding: 0 2px;
+    color: var(--prism-dim);
+    opacity: 0.62;
+    transition: opacity 120ms ease;
+  }
+  .subtask-add-row:hover,
+  .subtask-add-row:focus-within { opacity: 1; }
+  .subtask-add-input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--prism-text);
+    font-size: 12.5px;
+    padding: 0;
+  }
+  .subtask-add-input::placeholder { color: var(--prism-dim); opacity: 0.78; }
+
+  .prop-pill-group.is-danger {
+    background: var(--danger-bg);
+    border-color: transparent;
+    color: var(--danger-fg);
+  }
+  .prop-pill-group.is-amber {
+    background: var(--amber-bg);
+    border-color: transparent;
+    color: var(--amber-fg);
+  }
+
+  /* 核心属性胶囊区：克制安静，未设置隐于浅描边，已设置显轻填充 + 内置清除 */
+  .prop-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding-top: 2px;
+  }
+  .prop-pill-group {
+    display: inline-flex;
+    align-items: center;
+    height: 28px;
+    border-radius: 8px;
+    border: 1px solid var(--prism-border);
+    background: transparent;
+    color: var(--prism-dim);
+    font-size: 12px;
+    font-weight: 500;
+    transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+    max-width: 100%;
+    overflow: hidden;
+  }
+  .prop-pill-group:hover {
+    background: var(--prism-surface);
+    color: var(--prism-text);
+  }
+  .prop-pill-group.has-value {
+    background: var(--prism-surface);
+    border-color: transparent;
+    color: var(--prism-text);
+  }
+  .prop-pill-group.has-value:hover {
+    background: var(--prism-panel2);
+  }
+  .prop-pill-group.is-accent {
+    background: var(--prism-theme-soft);
+    border-color: transparent;
+    color: var(--prism-theme-text);
+  }
+  .prop-pill-group.is-accent:hover {
+    background: color-mix(in srgb, var(--prism-theme) 18%, transparent);
+  }
+  .prop-pill-group.is-open {
+    border-color: var(--prism-theme);
+  }
+  .prop-pill-main {
+    height: 100%;
+    padding: 0 9px;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .prop-pill-main svg { flex-shrink: 0; opacity: 0.75; }
+  .prop-pill-group.has-value .prop-pill-main svg,
+  .prop-pill-group.is-accent .prop-pill-main svg { opacity: 0.95; }
+  .prop-pill-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 172px;
+  }
+  .prop-pill-act {
+    width: 22px;
+    height: 100%;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    opacity: 0.55;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: opacity 100ms ease, background 100ms ease;
+  }
+  .prop-pill-act:hover {
+    opacity: 1;
+    background: color-mix(in srgb, var(--prism-text) 7%, transparent);
+  }
+
+  /* 渐进披露：自动化与哨兵折叠区 */
+  .auto-section {
+    border-top: 1px solid color-mix(in srgb, var(--prism-border) 55%, transparent);
+    padding-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .auto-toggle {
+    width: 100%;
+    height: 30px;
+    padding: 0 6px;
+    margin: 0 -6px;
+    width: calc(100% + 12px);
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--prism-dim);
+    font-size: 12px;
+    font-weight: 500;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 8px 0;
-    border-bottom: 1px solid color-mix(in srgb, var(--prism-border) 50%, transparent);
-    font-size: 12.5px;
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease;
   }
-  .meta-label {
+  .auto-toggle:hover {
+    background: var(--prism-surface);
+    color: var(--prism-text);
+  }
+  .auto-toggle-left {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    color: var(--prism-text);
-    font-weight: 500;
-    flex-shrink: 0;
   }
-  .meta-controls {
+  .auto-toggle-right {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    flex-wrap: wrap;
-    justify-content: flex-end;
+    gap: 6px;
+    font-size: 11.5px;
+    color: var(--prism-dim);
+    opacity: 0.78;
+    min-width: 0;
   }
+  .auto-toggle.has-active .auto-toggle-right {
+    color: var(--prism-theme-text);
+    opacity: 1;
+  }
+  .auto-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--prism-theme);
+    display: none;
+    flex-shrink: 0;
+  }
+  .auto-toggle.has-active .auto-dot { display: inline-block; }
+  .auto-chevron {
+    transition: transform 150ms ease;
+    flex-shrink: 0;
+  }
+  .auto-toggle.is-open .auto-chevron { transform: rotate(180deg); }
+
+  .auto-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--prism-surface);
+    border: 1px solid var(--prism-border-faint, var(--prism-border));
+  }
+  .auto-field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .auto-field-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--prism-dim);
+    flex-shrink: 0;
+  }
+  .seg-group {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--prism-text) 5.5%, transparent);
+    gap: 2px;
+  }
+  .seg-btn {
+    height: 24px;
+    padding: 0 9px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--prism-dim);
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 120ms ease, color 120ms ease, box-shadow 120ms ease;
+    white-space: nowrap;
+  }
+  .seg-btn:hover { color: var(--prism-text); }
+  .seg-btn.active {
+    background: var(--prism-panel);
+    color: var(--prism-text);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+  .seg-btn.active.accent {
+    color: var(--prism-theme-text);
+  }
+
+  .agent-box {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding-top: 2px;
+  }
+  .agent-prompt {
+    width: 100%;
+    min-height: 48px;
+    resize: none;
+    border: 1px solid var(--prism-border);
+    border-radius: 7px;
+    background: var(--prism-panel);
+    color: var(--prism-text);
+    font-size: 12px;
+    line-height: 1.45;
+    padding: 7px 9px;
+    outline: none;
+  }
+  .agent-prompt:focus { border-color: var(--prism-theme); }
+
   .chip-btn {
     height: 26px;
     padding: 0 8px;
@@ -707,15 +1030,45 @@
   .chip-btn:hover { background: var(--prism-panel2); color: var(--prism-text); }
   .chip-btn.active { background: var(--prism-theme-soft); color: var(--prism-theme-text); }
   .meta-select {
-    height: 24px;
+    height: 26px;
     padding: 0 8px;
-    border: none;
+    border: 1px solid var(--prism-border);
     border-radius: 6px;
-    background: var(--prism-surface);
+    background: var(--prism-panel);
     color: var(--prism-text);
     font-size: 12px;
     outline: none;
     cursor: pointer;
+  }
+
+  .date-presets-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+  }
+  .date-pop-divider {
+    height: 1px;
+    background: var(--prism-border-faint, var(--prism-border));
+    margin: 2px 0;
+  }
+  .time-block-sec {
+    border-top: 1px solid var(--prism-border-faint, var(--prism-border));
+    padding-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .time-block-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--prism-dim);
+  }
+  .time-block-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
   }
 
   /* 定制极简浮层选择器（替代丑陋的原生 date/time/select 弹窗） */
@@ -778,6 +1131,143 @@
   .cal-day.today { box-shadow: inset 0 0 0 1px var(--prism-border); font-weight: 600; }
   .cal-day.selected { background: var(--prism-accent); color: var(--prism-on-accent); font-weight: 500; }
   .cal-day.selected:hover { opacity: 0.92; }
+  .cal-day.in-range {
+    background: var(--prism-theme-soft);
+    color: var(--prism-theme-text);
+    border-radius: 4px;
+  }
+  .cal-day.range-start,
+  .cal-day.range-end {
+    background: var(--prism-accent);
+    color: var(--prism-on-accent);
+    font-weight: 500;
+  }
+  .date-mode-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .date-range-preview {
+    font-size: 11px;
+    color: var(--prism-dim);
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pop-nav-row {
+    width: 100%;
+    height: 30px;
+    padding: 0 8px;
+    border: 1px solid var(--prism-border-faint, var(--prism-border));
+    border-radius: 8px;
+    background: var(--prism-surface);
+    color: var(--prism-text);
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    transition: background 110ms ease;
+  }
+  .pop-nav-row:hover { background: var(--prism-panel2); }
+  .pop-sub-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--prism-border-faint, var(--prism-border));
+  }
+  .pop-back-btn {
+    height: 24px;
+    padding: 0 6px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--prism-dim);
+    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    cursor: pointer;
+  }
+  .pop-back-btn:hover { background: var(--prism-surface); color: var(--prism-text); }
+  .repeat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+  .custom-rep-form {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    font-size: 12px;
+  }
+  .custom-rep-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .weekday-row {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 3px;
+  }
+  .weekday-btn {
+    height: 26px;
+    border: 1px solid var(--prism-border);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--prism-dim);
+    font-size: 11.5px;
+    cursor: pointer;
+    padding: 0;
+  }
+  .weekday-btn.active {
+    background: var(--prism-theme-soft);
+    border-color: transparent;
+    color: var(--prism-theme-text);
+    font-weight: 600;
+  }
+  .time-inputs-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    border-top: 1px solid var(--prism-border-faint, var(--prism-border));
+    padding-top: 8px;
+  }
+  .time-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .time-field label {
+    font-size: 11px;
+    color: var(--prism-dim);
+  }
+  .time-native-input {
+    width: 100%;
+    height: 28px;
+    padding: 0 7px;
+    border: 1px solid var(--prism-border);
+    border-radius: 7px;
+    background: var(--prism-surface);
+    color: var(--prism-text);
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    outline: none;
+  }
+  .time-native-input:focus { border-color: var(--prism-theme); background: var(--prism-panel); }
+  .prio-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    flex-shrink: 0;
+  }
   .picker-foot {
     display: flex;
     align-items: center;
@@ -853,7 +1343,12 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding-top: 4px;
+    padding-top: 10px;
+    border-top: 1px solid color-mix(in srgb, var(--prism-border) 55%, transparent);
+  }
+  #btnDelete:hover {
+    background: var(--danger-bg);
+    color: var(--danger-fg);
   }
   .btn-primary {
     height: 28px;
@@ -1037,11 +1532,7 @@
     color: var(--prism-text);
   }
   .sentinel-box {
-    margin-top: 6px;
-    padding: 9px 10px;
-    border-radius: 9px;
-    background: var(--prism-surface);
-    border: 1px solid var(--prism-border-faint);
+    padding-top: 2px;
     display: flex;
     flex-direction: column;
     gap: 7px;
@@ -1258,138 +1749,154 @@
   </div>
 
   <div class="composer" id="composer" style="display:none">
-    <input class="composer-title" id="fTitle" placeholder="接下来要做什么？" />
-    <textarea class="composer-notes" id="fNotes" placeholder="备注"></textarea>
-    <div class="meta-rows">
-      <div class="meta-row">
-        <span class="meta-label">
+    <div class="composer-head">
+      <input class="composer-title" id="fTitle" placeholder="接下来要做什么？" />
+      <textarea class="composer-notes" id="fNotes" placeholder="添加备注…"></textarea>
+      <div class="subtasks-wrap" id="subtasksWrap">
+        <div id="subtasksList"></div>
+        <div class="subtask-add-row">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+          <input class="subtask-add-input" id="newSubtaskInput" placeholder="添加子任务…" />
+        </div>
+      </div>
+    </div>
+
+    <div class="prop-bar" id="composerPropBar">
+      <div class="prop-pill-group" id="pillDateGroup">
+        <button type="button" class="prop-pill-main" id="btnPickDate" title="设置日期、时间段与重复">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-          日期
-        </span>
-        <div class="meta-controls" style="gap:4px">
-          <button type="button" class="chip-btn" style="padding:0 7px" data-date-preset="today">今天</button>
-          <button type="button" class="chip-btn" style="padding:0 7px" data-date-preset="tomorrow">明天</button>
-          <button type="button" class="chip-btn" style="padding:0 7px" data-date-preset="week">本周</button>
-          <button type="button" class="chip-btn" style="padding:0 7px" data-horizon-preset="month">本月</button>
-          <button type="button" class="chip-btn" style="padding:0 7px" data-horizon-preset="quarter">本季</button>
-          <button type="button" class="chip-btn" style="padding:0 7px" data-horizon-preset="year">本年</button>
-          <button type="button" class="chip-btn" style="padding:0 6px" id="btnPickDate" title="选择精确日期">···</button>
-        </div>
+          <span class="prop-pill-text" id="lblPickDate">日期</span>
+        </button>
+        <button type="button" class="prop-pill-act" id="btnClearDate" title="清除日期与重复" style="display:none">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
-      <div class="meta-row">
-        <span class="meta-label">
+
+      <div class="prop-pill-group" id="pillTimeGroup">
+        <button type="button" class="prop-pill-main" id="btnPickTime" title="设置时间、时间段与日历占坑">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6m20 0-3-3"/></svg>
-          提醒
-        </span>
-        <div class="meta-controls">
-          <button type="button" class="chip-btn" id="btnPickTime">无</button>
-        </div>
+          <span class="prop-pill-text" id="lblPickTime">时间</span>
+        </button>
+        <button type="button" class="prop-pill-act" id="btnClearTime" title="清除时间与占坑" style="display:none">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
-      <div class="meta-row" id="timeBlockRow">
-        <span class="meta-label">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 14h4"/></svg>
-          占坑
-        </span>
-        <div class="meta-controls">
-          <button type="button" class="chip-btn" data-tb="0">无</button>
-          <button type="button" class="chip-btn" data-tb="30">30分</button>
-          <button type="button" class="chip-btn" data-tb="60">60分</button>
-          <button type="button" class="chip-btn" data-tb="90">90分</button>
-        </div>
+
+      <div class="prop-pill-group" id="pillPriorityGroup">
+        <button type="button" class="prop-pill-main" id="btnPickPriority" title="设置优先级">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+          <span class="prop-pill-text" id="lblPickPriority">优先级</span>
+        </button>
+        <button type="button" class="prop-pill-act" id="btnClearPriority" title="清除优先级" style="display:none">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
-      <div class="meta-row">
-        <span class="meta-label">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="4" width="16" height="16" rx="4"/></svg>
-          清单
-        </span>
-        <div class="meta-controls">
-          <button type="button" class="chip-btn" id="btnPickList"></button>
-        </div>
+
+      <div class="prop-pill-group" id="pillListGroup">
+        <button type="button" class="prop-pill-main" id="btnPickList" title="选择清单"></button>
       </div>
-      <div class="meta-row">
-        <span class="meta-label">
+
+      <div class="prop-pill-group" id="pillSpaceGroup">
+        <button type="button" class="prop-pill-main" id="btnBindSpace" title="关联当前文件空间">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
-          空间
-        </span>
-        <div class="meta-controls" id="spaceBindControls">
-          <span class="space-chip" id="fSpaceLabel" style="display:none"></span>
-          <button type="button" class="chip-btn" id="btnBindSpace">关联当前</button>
-          <button type="button" class="chip-btn" id="btnClearSpace" style="display:none">清除</button>
-        </div>
+          <span class="prop-pill-text" id="fSpaceLabel">关联空间</span>
+        </button>
+        <button type="button" class="prop-pill-act" id="btnSwapSpace" title="替换为当前所在空间" style="display:none">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+        </button>
+        <button type="button" class="prop-pill-act" id="btnClearSpace" title="取消关联空间" style="display:none">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
-      <div class="meta-row">
-        <span class="meta-label">
+    </div>
+
+    <div class="auto-section">
+      <button type="button" class="auto-toggle" id="btnToggleAuto">
+        <span class="auto-toggle-left">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg>
-          执行
+          <span>自动化</span>
         </span>
-        <div class="meta-controls">
-          <button type="button" class="chip-btn" data-assignee="human">我自己</button>
-          <button type="button" class="chip-btn" data-assignee="agent">Prism 到点执行</button>
-        </div>
-      </div>
-      <div class="meta-row">
-        <span class="meta-label">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12 18.5 5.5"/></svg>
-          哨兵
+        <span class="auto-toggle-right">
+          <span class="auto-dot"></span>
+          <span id="autoSummary">定时执行 · 哨兵</span>
+          <svg class="auto-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
         </span>
-        <div class="meta-controls">
-          <button type="button" class="chip-btn" data-trigger-kind="">无</button>
-          <button type="button" class="chip-btn" data-trigger-kind="file">文件落地</button>
-          <button type="button" class="chip-btn" data-trigger-kind="world">盯住网页</button>
-          <button type="button" class="chip-btn" data-trigger-kind="space">进入目录</button>
+      </button>
+
+      <div class="auto-panel" id="autoPanel" style="display:none">
+        <div class="auto-field">
+          <span class="auto-field-label">执行</span>
+          <div class="seg-group">
+            <button type="button" class="seg-btn" data-assignee="human">我自己</button>
+            <button type="button" class="seg-btn accent" data-assignee="agent">Prism 到点执行</button>
+          </div>
+        </div>
+        <div class="agent-box" id="agentBox" style="display:none">
+          <textarea class="agent-prompt" id="fAgentPrompt" placeholder="告诉 Prism 到点要做什么（如：汇总关联目录本周产出草拟周报，结果写回备注）"></textarea>
+          <div class="auto-field">
+            <span class="auto-field-label" style="font-size:11.5px">重复</span>
+            <select class="meta-select" id="fRrule">
+              <option value="">单次（按日期/提醒时间）</option>
+              <option value="daily@09:00">每天 09:00</option>
+              <option value="weekly:1@09:00">每周一 09:00</option>
+              <option value="weekly:5@17:00">每周五 17:00</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="auto-field">
+          <span class="auto-field-label">哨兵</span>
+          <div class="seg-group">
+            <button type="button" class="seg-btn" data-trigger-kind="">无</button>
+            <button type="button" class="seg-btn accent" data-trigger-kind="file">文件</button>
+            <button type="button" class="seg-btn accent" data-trigger-kind="world">网页</button>
+            <button type="button" class="seg-btn accent" data-trigger-kind="space">目录</button>
+          </div>
+        </div>
+        <div class="sentinel-box" id="sentinelBox" style="display:none">
+          <input class="field-input" id="fTrigCondition" placeholder="用一句人话描述唤醒条件（如：新版 Logo 落盘时 / 低于 1999 时）" />
+          <div class="sentinel-row" id="fTrigDirRow" style="display:none">
+            <input class="field-input" id="fTrigRelDir" placeholder="监听目录相对路径（留空监听主空间）" style="flex:1" />
+            <button type="button" class="chip-btn" id="btnTrigUseCurDir">用当前目录</button>
+          </div>
+          <div class="sentinel-row" id="fTrigExtRow" style="display:none">
+            <input class="field-input" id="fTrigExts" placeholder="可选文件后缀过滤（如 png, svg, mp4；留空匹配全部）" />
+          </div>
+          <div class="sentinel-row" id="fTrigWorldRow" style="display:none">
+            <input class="field-input" id="fTrigUrl" placeholder="要盯住的网页或仓库 URL（https://...）" style="flex:1" />
+            <select class="meta-select" id="fTrigInterval">
+              <option value="every:2h">每 2 小时</option>
+              <option value="every:6h" selected>每 6 小时</option>
+              <option value="every:12h">每 12 小时</option>
+              <option value="daily@09:00">每天 09:00</option>
+              <option value="daily@18:00">每天 18:00</option>
+            </select>
+          </div>
+          <div class="sentinel-row" style="justify-content:space-between;flex-wrap:wrap">
+            <label class="sentinel-check"><input type="checkbox" id="fTrigOnce" checked /> 命中一次后撤防</label>
+            <label class="sentinel-check"><input type="checkbox" id="fTrigAgentFollow" /> 命中后让 Prism 先处理</label>
+          </div>
+          <input class="field-input" id="fTrigFollowPrompt" placeholder="命中后交给 Prism 的附加动作（如：自动抽帧并写摘要）" style="display:none" />
+          <div class="sentinel-row" id="fTrigActionRow" style="display:none;justify-content:space-between">
+            <span id="fTrigStatusMeta" style="font-size:11px;color:var(--prism-dim)"></span>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="chip-btn" id="btnTrigTogglePause">暂停</button>
+              <button type="button" class="chip-btn" id="btnTrigFireNow">立即唤醒</button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
-    <div class="sentinel-box" id="sentinelBox" style="display:none">
-      <input class="field-input" id="fTrigCondition" placeholder="用一句人话描述唤醒条件（如：新版 Logo 落盘时 / 低于 1999 时 / 记得改主标题字号）" />
-      <div class="sentinel-row" id="fTrigDirRow" style="display:none">
-        <input class="field-input" id="fTrigRelDir" placeholder="监听目录相对路径（留空监听主空间）" style="flex:1" />
-        <button type="button" class="chip-btn" id="btnTrigUseCurDir">用当前目录</button>
-      </div>
-      <div class="sentinel-row" id="fTrigExtRow" style="display:none">
-        <input class="field-input" id="fTrigExts" placeholder="可选文件后缀过滤（如 png, svg, mp4；留空匹配全部）" />
-      </div>
-      <div class="sentinel-row" id="fTrigWorldRow" style="display:none">
-        <input class="field-input" id="fTrigUrl" placeholder="要盯住的网页或仓库 URL（https://...）" style="flex:1" />
-        <select class="meta-select" id="fTrigInterval">
-          <option value="every:2h">每 2 小时</option>
-          <option value="every:6h" selected>每 6 小时</option>
-          <option value="every:12h">每 12 小时</option>
-          <option value="daily@09:00">每天 09:00</option>
-          <option value="daily@18:00">每天 18:00</option>
-        </select>
-      </div>
-      <div class="sentinel-row" style="justify-content:space-between;flex-wrap:wrap">
-        <label class="sentinel-check"><input type="checkbox" id="fTrigOnce" checked /> 命中一次后自动撤防</label>
-        <label class="sentinel-check"><input type="checkbox" id="fTrigAgentFollow" /> 命中后让 Prism 先处理</label>
-      </div>
-      <input class="field-input" id="fTrigFollowPrompt" placeholder="命中后交给 Prism 的附加动作（如：自动抽帧并写摘要）" style="display:none" />
-      <div class="sentinel-row" id="fTrigActionRow" style="display:none;justify-content:space-between">
-        <span id="fTrigStatusMeta" style="font-size:11px;color:var(--prism-dim)"></span>
-        <div style="display:flex;gap:6px">
-          <button type="button" class="chip-btn" id="btnTrigTogglePause">暂停</button>
-          <button type="button" class="chip-btn" id="btnTrigFireNow">立即唤醒</button>
-        </div>
-      </div>
-    </div>
-    <div class="agent-box" id="agentBox" style="display:none">
-      <textarea class="agent-prompt" id="fAgentPrompt" placeholder="告诉 Prism 到点要做什么（如：汇总关联目录本周产出草拟周报，结果写回备注）"></textarea>
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-        <span style="font-size:11.5px;color:var(--prism-dim)">重复频率</span>
-        <select class="meta-select" id="fRrule">
-          <option value="">单次（按日期/提醒时间）</option>
-          <option value="daily@09:00">每天 09:00</option>
-          <option value="weekly:1@09:00">每周一 09:00</option>
-          <option value="weekly:5@17:00">每周五 17:00</option>
-        </select>
-      </div>
-    </div>
+
     <div class="composer-foot">
-      <div style="display:flex;gap:4px;align-items:center">
-        <button type="button" class="icon-btn" id="btnDelete" title="删除">
+      <div style="display:flex;gap:6px;align-items:center">
+        <button type="button" class="icon-btn" id="btnDelete" title="删除待办">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 6h18M8 6V4h8v2m-7 4v7m6-7v7M5 6l1 14h12l1-14"/></svg>
         </button>
-        <button type="button" class="btn-soft" id="btnAskCopilot" title="立即在 Prism 对话中推进此待办" style="display:none">让 Prism 协助</button>
+        <button type="button" class="btn-soft" id="btnAskCopilot" title="立即在 Prism 对话中推进此待办" style="display:none">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg>
+          <span>让 Prism 协助</span>
+        </button>
       </div>
       <div style="display:flex;gap:6px;align-items:center">
         <button type="button" class="btn-ghost" id="btnCancel">取消</button>
@@ -1398,8 +1905,9 @@
     </div>
   </div>
 
-  <div class="picker-pop" id="datePickerPop" style="display:none"></div>
-  <div class="picker-pop" id="timePickerPop" style="display:none;width:220px"></div>
+  <div class="picker-pop" id="datePickerPop" style="display:none;width:264px"></div>
+  <div class="picker-pop" id="timePickerPop" style="display:none;width:256px"></div>
+  <div class="picker-pop" id="priorityPickerPop" style="display:none;width:156px;padding:6px"></div>
   <div class="picker-pop" id="listPickerPop" style="display:none;width:196px;padding:6px"></div>
 
   <div class="list-popover" id="listPopover" style="display:none">
@@ -1513,20 +2021,30 @@
     inlineAddBucket: '',
     inlineAddSubmitting: false,
     composerBucket: '',
+    composerStartDate: '',
     composerDate: '',
+    composerDateRangeMode: false,
     composerTime: '',
+    composerEndTime: '',
+    composerTimeBlock: 0,
+    composerPriority: 0,
+    composerSubtasks: [],
+    composerRrule: '',
+    composerRepeatMode: 'schedule',
     composerListId: '',
     composerAssignee: 'human',
     composerSpaceRef: '',
     composerSpaceMountId: '',
-    composerTimeBlock: 0,
     composerTriggerKind: '',
     composerTriggerStatus: 'watching',
     composerTriggerOnce: true,
     composerTriggerAgentFollow: false,
+    composerAutoExpanded: false,
     pickerCalYear: new Date().getFullYear(),
     pickerCalMonth: new Date().getMonth(),
+    datePopView: 'calendar',
     activePicker: null,
+    expandedSubtaskCardIds: new Set(),
     spaceContext: null,
     scopeToCurrentSpace: false,
     dismissedSpaceWakeIds: new Set(),
@@ -1588,6 +2106,7 @@
     if (msg.type === 'event' && msg.event === 'space:dirChanged') {
       state.spaceContext = msg.payload || null
       renderSpaceWakeBanner()
+      if (state.composerOpen) renderComposerExtras()
       if (state.scopeToCurrentSpace) {
         void refresh(false)
       } else {
@@ -1865,20 +2384,44 @@
     if (foldedHorizon && HORIZON_LABEL[foldedHorizon]) {
       badges.push(`<span class="badge">${esc(HORIZON_LABEL[foldedHorizon])}</span>`)
     }
+    if (it.priority === 1) {
+      badges.push('<span class="badge prio-high">高</span>')
+    } else if (it.priority === 5) {
+      badges.push('<span class="badge prio-med">中</span>')
+    } else if (it.priority === 9) {
+      badges.push('<span class="badge prio-low">低</span>')
+    }
     if (it.listTitle) {
       badges.push(`<span class="badge"><span class="ring" style="--ring-color:${esc(it.listColor || '#3b82f6')};width:7px;height:7px;border-width:1.6px"></span>${esc(it.listTitle)}</span>`)
     }
+    const hasRange = Boolean(it.startDate && it.dueDate && it.startDate !== it.dueDate)
+    if (hasRange) {
+      const tone = it.overdue ? 'danger' : ''
+      const spanText = `${fmtShortDate(it.startDate)}–${fmtShortDate(it.dueDate)}`
+      badges.push(`<span class="badge ${tone}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/></svg>${esc(spanText)}</span>`)
+    }
     if (it.remindAt) {
-      const timeStr = fmtTimeFromIso(it.remindAt)
-      const label = it.dueDate && it.dueDate !== state.today ? `${fmtShortDate(it.dueDate)} ${timeStr}` : timeStr
+      const startT = fmtTimeFromIso(it.remindAt)
+      const timeSpan = it.endTime ? `${startT}–${it.endTime}` : startT
+      const label = !hasRange && it.dueDate && it.dueDate !== state.today ? `${fmtShortDate(it.dueDate)} ${timeSpan}` : timeSpan
       const tone = it.overdue ? 'danger' : 'amber'
       badges.push(`<span class="badge ${tone}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/></svg>${esc(label)}</span>`)
-    } else if (it.dueDate && it.dueDate !== state.today) {
+    } else if (!hasRange && it.dueDate && it.dueDate !== state.today) {
       const tone = it.overdue ? 'danger' : ''
       badges.push(`<span class="badge ${tone}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/></svg>${esc(fmtShortDate(it.dueDate))}</span>`)
     }
-    if (it.timeBlockMinutes > 0) {
+    if (it.timeBlockMinutes > 0 && !it.endTime) {
       badges.push(`<span class="badge">🗓️ ${it.timeBlockMinutes}分</span>`)
+    }
+    const repLabel = it.rruleLabel || describeUiRRule(it.rrule, it.repeatMode)
+    if (repLabel) {
+      badges.push(`<span class="badge"><svg width="10.5" height="10.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>${esc(repLabel)}</span>`)
+    }
+    const subs = Array.isArray(it.subtasks) ? it.subtasks : []
+    const subsDone = subs.filter((s) => s && s.completed).length
+    if (subs.length > 0) {
+      const allDone = subsDone === subs.length
+      badges.push(`<span class="badge sub-badge ${allDone ? 'all-done' : ''}" data-toggle-card-subs="${esc(it.id)}" title="点击展开/收起子任务"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>${subsDone}/${subs.length}</span>`)
     }
     if (it.assignee === 'agent') {
       const label = it.agentStatus === 'review' ? 'Prism 待审阅' : it.scheduleId ? 'Prism 已排程' : 'Prism 代办'
@@ -1904,6 +2447,18 @@
       const shortName = String(it.spaceRef).split('/').pop() || it.spaceRef
       badges.push(`<span class="badge link" data-open-space="${esc(it.spaceRef)}" data-open-mount="${esc(it.spaceMountId || '')}" title="跳转到空间：${esc(it.spaceRef)}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>${esc(shortName)}</span>`)
     }
+    const showSubs = subs.length > 0 && state.expandedSubtaskCardIds.has(it.id)
+    const subsHtml = showSubs
+      ? `<div class="card-subtasks">${subs
+          .map(
+            (s) => `
+          <div class="card-sub-row ${s.completed ? 'done' : ''}" data-card-sub-item="${esc(it.id)}" data-card-sub-id="${esc(s.id)}">
+            <span class="card-sub-box"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2"><path d="M20 6 9 17l-5-5"/></svg></span>
+            <span>${esc(s.title)}</span>
+          </div>`
+          )
+          .join('')}</div>`
+      : ''
     const sel = state.editingId === it.id && state.composerOpen ? 'selected' : ''
     return `
       <div class="item ${it.completed ? 'done' : ''} ${sel}" draggable="true" data-id="${esc(it.id)}">
@@ -1914,6 +2469,7 @@
           <div class="item-title">${esc(it.title)}</div>
           ${it.notes ? `<div class="item-notes">${esc(it.notes)}</div>` : ''}
           ${badges.length > 0 ? `<div class="badges">${badges.join('')}</div>` : ''}
+          ${subsHtml}
         </div>
       </div>
     `
@@ -1926,7 +2482,31 @@
         const id = btn.getAttribute('data-check')
         const item = state.items.find((x) => x.id === id)
         if (!item) return
-        await invoke('thingsMutate', { action: 'complete', id, completed: !item.completed })
+        const res = await invoke('thingsMutate', { action: 'complete', id, completed: !item.completed })
+        if (res && res.nextItem) {
+          const nextLabel = res.nextItem.dueDate ? fmtShortDate(res.nextItem.dueDate) : '下一期'
+          notify(`已完成，已生成下一期（${nextLabel}）`, 'success')
+        }
+        await refresh(false)
+      })
+    })
+    container.querySelectorAll('[data-toggle-card-subs]').forEach((badge) => {
+      badge.addEventListener('click', (e) => {
+        e.stopPropagation()
+        const id = badge.getAttribute('data-toggle-card-subs')
+        if (!id) return
+        if (state.expandedSubtaskCardIds.has(id)) state.expandedSubtaskCardIds.delete(id)
+        else state.expandedSubtaskCardIds.add(id)
+        render()
+      })
+    })
+    container.querySelectorAll('[data-card-sub-item]').forEach((row) => {
+      row.addEventListener('click', async (e) => {
+        e.stopPropagation()
+        const id = row.getAttribute('data-card-sub-item')
+        const subId = row.getAttribute('data-card-sub-id')
+        if (!id || !subId) return
+        await invoke('thingsMutate', { action: 'toggleSubtask', id, subtaskId: subId })
         await refresh(false)
       })
     })
@@ -2085,7 +2665,7 @@
           ? `<div class="inline-add" data-inline-box="${col.id}">
               <span class="inline-add-ring"></span>
               <input class="inline-add-input" data-inline-input="${col.id}" placeholder="添加到「${esc(col.title)}」，回车创建…" />
-              <button type="button" class="inline-add-expand" data-inline-expand="${col.id}" title="展开详情（Shift+Enter）">···</button>
+              <button type="button" class="inline-add-expand" data-inline-expand="${col.id}" title="展开详情（Shift+Enter）"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
             </div>`
           : !isDone && list.length > 0
             ? `<div class="inline-hint-row" data-inline-trigger="${col.id}"><span>+</span><span>点击添加到${esc(col.title)}…</span></div>`
@@ -2201,67 +2781,532 @@
 
   function closeAllPickers() {
     state.activePicker = null
+    state.datePopView = 'calendar'
     document.getElementById('datePickerPop').style.display = 'none'
     document.getElementById('timePickerPop').style.display = 'none'
+    document.getElementById('priorityPickerPop').style.display = 'none'
     document.getElementById('listPickerPop').style.display = 'none'
   }
 
+  const HORIZON_LABELS = { month: '本月', quarter: '本季', year: '本年' }
+  const TRIGGER_LABELS = { file: '文件哨兵', world: '网页哨兵', space: '目录哨兵' }
+  const PRIORITY_META = {
+    0: { label: '无', pill: '优先级', cls: '', dot: 'var(--prism-dim)' },
+    9: { label: '低优先级', pill: '低', cls: 'has-value', dot: '#64748b' },
+    5: { label: '中优先级', pill: '中', cls: 'is-amber', dot: '#d97706' },
+    1: { label: '高优先级', pill: '高', cls: 'is-danger', dot: '#dc2626' }
+  }
+  const REPEAT_PRESETS = [
+    { label: '永不', rrule: '' },
+    { label: '每小时', rrule: 'FREQ=HOURLY' },
+    { label: '每天', rrule: 'FREQ=DAILY' },
+    { label: '工作日', rrule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR' },
+    { label: '周末', rrule: 'FREQ=WEEKLY;BYDAY=SA,SU' },
+    { label: '每周', rrule: 'FREQ=WEEKLY' },
+    { label: '每两周', rrule: 'FREQ=WEEKLY;INTERVAL=2' },
+    { label: '每月', rrule: 'FREQ=MONTHLY' },
+    { label: '每 3 个月', rrule: 'FREQ=MONTHLY;INTERVAL=3' },
+    { label: '每 6 个月', rrule: 'FREQ=MONTHLY;INTERVAL=6' },
+    { label: '每年', rrule: 'FREQ=YEARLY' }
+  ]
+  const UI_WEEKDAYS = [
+    { code: 'MO', label: '一' },
+    { code: 'TU', label: '二' },
+    { code: 'WE', label: '三' },
+    { code: 'TH', label: '四' },
+    { code: 'FR', label: '五' },
+    { code: 'SA', label: '六' },
+    { code: 'SU', label: '日' }
+  ]
+
+  function parseUiRRule(raw) {
+    if (!raw || typeof raw !== 'string') return null
+    const s = raw.trim().replace(/^RRULE:/i, '')
+    if (!s) return null
+    if (/^daily@/i.test(s)) return { freq: 'DAILY', interval: 1, byday: [], count: '', until: '' }
+    const wm = /^weekly:(\d)@/i.exec(s)
+    if (wm) {
+      const codes = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
+      return { freq: 'WEEKLY', interval: 1, byday: [codes[Number(wm[1]) % 7] || 'MO'], count: '', until: '' }
+    }
+    const em = /^every:(\d+)h$/i.exec(s)
+    if (em) return { freq: 'HOURLY', interval: Math.max(1, Number(em[1]) || 1), byday: [], count: '', until: '' }
+    const map = {}
+    for (const part of s.split(';')) {
+      const i = part.indexOf('=')
+      if (i > 0) map[part.slice(0, i).toUpperCase()] = part.slice(i + 1).toUpperCase()
+    }
+    if (!['HOURLY', 'DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].includes(map.FREQ)) return null
+    let until = ''
+    if (map.UNTIL && /^\d{8}/.test(map.UNTIL)) {
+      until = `${map.UNTIL.slice(0, 4)}-${map.UNTIL.slice(4, 6)}-${map.UNTIL.slice(6, 8)}`
+    }
+    return {
+      freq: map.FREQ,
+      interval: Math.max(1, Number.parseInt(map.INTERVAL || '1', 10) || 1),
+      byday: map.BYDAY ? map.BYDAY.split(',').filter(Boolean) : [],
+      count: map.COUNT ? String(Number.parseInt(map.COUNT, 10) || '') : '',
+      until
+    }
+  }
+
+  function serializeUiRRule(spec) {
+    if (!spec || !spec.freq) return ''
+    const parts = [`FREQ=${spec.freq}`]
+    const iv = Math.max(1, Math.min(999, Number.parseInt(String(spec.interval || 1), 10) || 1))
+    if (iv > 1) parts.push(`INTERVAL=${iv}`)
+    if (spec.freq === 'WEEKLY' && Array.isArray(spec.byday) && spec.byday.length > 0 && spec.byday.length < 7) {
+      const order = UI_WEEKDAYS.map((w) => w.code)
+      const sorted = Array.from(new Set(spec.byday)).sort((a, b) => order.indexOf(a) - order.indexOf(b))
+      parts.push(`BYDAY=${sorted.join(',')}`)
+    }
+    if (spec.until && /^\d{4}-\d{2}-\d{2}$/.test(spec.until)) {
+      parts.push(`UNTIL=${spec.until.replace(/-/g, '')}`)
+    } else if (spec.count && Number(spec.count) > 0) {
+      parts.push(`COUNT=${Math.min(9999, Math.round(Number(spec.count)))}`)
+    }
+    return parts.join(';')
+  }
+
+  function describeUiRRule(raw, repeatMode = 'schedule') {
+    const r = parseUiRRule(raw)
+    if (!r) return ''
+    const suffix = repeatMode === 'completion' ? '·顺延' : ''
+    const dk = r.byday.join(',')
+    if (r.freq === 'HOURLY') return (r.interval === 1 ? '每小时' : `每${r.interval}小时`) + suffix
+    if (r.freq === 'DAILY') return (r.interval === 1 ? '每天' : `每${r.interval}天`) + suffix
+    if (r.freq === 'WEEKLY') {
+      if (r.interval === 1 && dk === 'MO,TU,WE,TH,FR') return '工作日' + suffix
+      if (r.interval === 1 && dk === 'SA,SU') return '周末' + suffix
+      if (r.byday.length === 0) return (r.interval === 1 ? '每周' : r.interval === 2 ? '每两周' : `每${r.interval}周`) + suffix
+      const map = Object.fromEntries(UI_WEEKDAYS.map((w) => [w.code, w.label]))
+      const ds = r.byday.map((c) => map[c] || c).join('、')
+      return (r.interval === 1 ? `每周${ds}` : `每${r.interval}周(${ds})`) + suffix
+    }
+    if (r.freq === 'MONTHLY') return (r.interval === 1 ? '每月' : `每${r.interval}个月`) + suffix
+    if (r.freq === 'YEARLY') return (r.interval === 1 ? '每年' : `每${r.interval}年`) + suffix
+    return ''
+  }
+
+  function addMinutesToHHMM(hhmm, mins) {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || ''))
+    if (!m) return ''
+    const total = Math.min(23 * 60 + 55, Number(m[1]) * 60 + Number(m[2]) + Number(mins || 0))
+    const hh = Math.floor(total / 60)
+    const mm = total % 60
+    return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`
+  }
+
+  function diffMinutesHHMM(startStr, endStr) {
+    const a = /^(\d{1,2}):(\d{2})$/.exec(String(startStr || ''))
+    const b = /^(\d{1,2}):(\d{2})$/.exec(String(endStr || ''))
+    if (!a || !b) return 0
+    const d = (Number(b[1]) * 60 + Number(b[2])) - (Number(a[1]) * 60 + Number(a[2]))
+    return d > 0 ? Math.min(720, d) : 0
+  }
+
+  function autoResizeNotes() {
+    const el = document.getElementById('fNotes')
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.max(58, Math.min(180, el.scrollHeight))}px`
+  }
+
+  function clampComposerInViewport() {
+    const comp = document.getElementById('composer')
+    if (!comp || comp.style.display === 'none') return
+    const shell = document.getElementById('app').getBoundingClientRect()
+    const ch = comp.offsetHeight || 300
+    const curTop = parseFloat(comp.style.top) || 46
+    const maxTop = Math.max(46, shell.height - ch - 12)
+    if (curTop > maxTop) comp.style.top = `${Math.round(maxTop)}px`
+  }
+
+  function renderSubtasksEditor(focusIdx = -1) {
+    const host = document.getElementById('subtasksList')
+    if (!host) return
+    host.innerHTML = state.composerSubtasks
+      .map(
+        (sub, idx) => `
+      <div class="subtask-row ${sub.completed ? 'done' : ''}" data-sub-idx="${idx}">
+        <button type="button" class="subtask-check ${sub.completed ? 'checked' : ''}" data-sub-toggle="${idx}" title="${sub.completed ? '取消完成' : '完成子任务'}">
+          <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2"><path d="M20 6 9 17l-5-5"/></svg>
+        </button>
+        <input class="subtask-input" data-sub-edit="${idx}" value="${esc(sub.title)}" placeholder="子任务内容" />
+        <button type="button" class="subtask-del" data-sub-del="${idx}" title="删除子任务">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>`
+      )
+      .join('')
+    host.querySelectorAll('[data-sub-toggle]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const idx = Number(b.getAttribute('data-sub-toggle'))
+        if (state.composerSubtasks[idx]) {
+          state.composerSubtasks[idx].completed = !state.composerSubtasks[idx].completed
+          renderSubtasksEditor()
+        }
+      })
+    })
+    host.querySelectorAll('[data-sub-edit]').forEach((inp) => {
+      inp.addEventListener('input', () => {
+        const idx = Number(inp.getAttribute('data-sub-edit'))
+        if (state.composerSubtasks[idx]) state.composerSubtasks[idx].title = inp.value
+      })
+      inp.addEventListener('keydown', (e) => {
+        const idx = Number(inp.getAttribute('data-sub-edit'))
+        if (e.key === 'Enter' && !e.isComposing && !e.metaKey && !e.ctrlKey) {
+          e.preventDefault()
+          state.composerSubtasks.splice(idx + 1, 0, { id: `st_${Date.now().toString(36)}_${idx}`, title: '', completed: false })
+          renderSubtasksEditor(idx + 1)
+        } else if (e.key === 'Backspace' && inp.value === '') {
+          e.preventDefault()
+          state.composerSubtasks.splice(idx, 1)
+          renderSubtasksEditor(Math.max(0, idx - 1))
+        }
+      })
+    })
+    host.querySelectorAll('[data-sub-del]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const idx = Number(b.getAttribute('data-sub-del'))
+        state.composerSubtasks.splice(idx, 1)
+        renderSubtasksEditor()
+      })
+    })
+    if (focusIdx >= 0) {
+      const target = host.querySelector(`[data-sub-edit="${focusIdx}"]`)
+      if (target) target.focus()
+    }
+    requestAnimationFrame(clampComposerInViewport)
+  }
+
   function renderDateControls() {
+    const start = state.composerStartDate || ''
     const val = state.composerDate || ''
     const tomorrow = state.today ? addDays(state.today, 1) : ''
-    const isToday = Boolean(val && val === state.today)
-    const isTomorrow = Boolean(val && val === tomorrow)
-    const isWeek = Boolean(val && val === state.weekEnd && state.weekEnd !== state.today && state.weekEnd !== tomorrow)
-    document.querySelectorAll('[data-date-preset]').forEach((btn) => {
-      const p = btn.getAttribute('data-date-preset')
-      const match = (p === 'today' && isToday) || (p === 'tomorrow' && isTomorrow) || (p === 'week' && isWeek)
-      btn.classList.toggle('active', match)
-    })
-    document.querySelectorAll('[data-horizon-preset]').forEach((btn) => {
-      const h = btn.getAttribute('data-horizon-preset')
-      btn.classList.toggle('active', !val && state.composerBucket === h)
-    })
-    const pickBtn = document.getElementById('btnPickDate')
-    const isCustom = Boolean(val && !isToday && !isTomorrow && !isWeek)
-    pickBtn.textContent = isCustom ? fmtShortDate(val) : '···'
-    pickBtn.classList.toggle('active', isCustom || state.activePicker === 'date')
+    const isToday = Boolean(!start && val && val === state.today)
+    const isTomorrow = Boolean(!start && val && val === tomorrow)
+    const isWeek = Boolean(!start && val && val === state.weekEnd && state.weekEnd !== state.today && state.weekEnd !== tomorrow)
+    const horizon = !start && !val && HORIZON_LABELS[state.composerBucket] ? state.composerBucket : ''
+    const repLabel = describeUiRRule(state.composerRrule, state.composerRepeatMode)
+
+    let label = '日期'
+    let hasValue = false
+    if (start && val && start !== val) {
+      label = `${fmtShortDate(start)} – ${fmtShortDate(val)}`
+      hasValue = true
+    } else if (start && !val) {
+      label = `${fmtShortDate(start)} 起`
+      hasValue = true
+    } else if (isToday) { label = '今天'; hasValue = true }
+    else if (isTomorrow) { label = '明天'; hasValue = true }
+    else if (isWeek) { label = '本周'; hasValue = true }
+    else if (val) { label = fmtShortDate(val); hasValue = true }
+    else if (horizon) { label = HORIZON_LABELS[horizon]; hasValue = true }
+
+    if (repLabel) {
+      label = hasValue ? `${label} · ↻${repLabel}` : `↻ ${repLabel}`
+      hasValue = true
+    }
+
+    const grp = document.getElementById('pillDateGroup')
+    document.getElementById('lblPickDate').textContent = label
+    document.getElementById('btnClearDate').style.display = hasValue ? 'inline-flex' : 'none'
+    grp.classList.toggle('is-accent', hasValue)
+    grp.classList.toggle('is-open', state.activePicker === 'date')
   }
 
   function renderTimeControls() {
-    const btn = document.getElementById('btnPickTime')
-    btn.textContent = state.composerTime || '无'
-    btn.classList.toggle('active', Boolean(state.composerTime) || state.activePicker === 'time')
+    const t = state.composerTime || ''
+    const endT = state.composerEndTime || ''
+    const tb = Number(state.composerTimeBlock || 0)
+    const hasValue = Boolean(t || tb > 0)
+    let label = '时间'
+    if (t && endT) label = `${t} – ${endT}`
+    else if (t && tb > 0) label = `${t} · ${tb}分`
+    else if (t) label = t
+    else if (tb > 0) label = `${tb}分`
+    const grp = document.getElementById('pillTimeGroup')
+    document.getElementById('lblPickTime').textContent = label
+    document.getElementById('btnClearTime').style.display = hasValue ? 'inline-flex' : 'none'
+    grp.classList.toggle('is-accent', hasValue)
+    grp.classList.toggle('is-open', state.activePicker === 'time')
+  }
+
+  function renderPriorityControl() {
+    const p = Number(state.composerPriority || 0)
+    const meta = PRIORITY_META[p] || PRIORITY_META[0]
+    const grp = document.getElementById('pillPriorityGroup')
+    document.getElementById('lblPickPriority').textContent = meta.pill
+    document.getElementById('btnClearPriority').style.display = p > 0 ? 'inline-flex' : 'none'
+    grp.classList.remove('has-value', 'is-amber', 'is-danger')
+    if (meta.cls) grp.classList.add(meta.cls)
+    grp.classList.toggle('is-open', state.activePicker === 'priority')
+  }
+
+  function renderPriorityPickerPop() {
+    const pop = document.getElementById('priorityPickerPop')
+    const opts = [
+      { v: 0, label: '无优先级', dot: 'var(--prism-dim)' },
+      { v: 9, label: '低优先级', dot: '#64748b' },
+      { v: 5, label: '中优先级', dot: '#d97706' },
+      { v: 1, label: '高优先级', dot: '#dc2626' }
+    ]
+    pop.innerHTML = opts
+      .map(
+        (o) => `
+      <button type="button" class="list-menu-item ${Number(state.composerPriority || 0) === o.v ? 'selected' : ''}" data-pick-prio="${o.v}">
+        <span class="prio-dot" style="background:${o.dot};opacity:${o.v === 0 ? 0.35 : 1}"></span>
+        <span>${o.label}</span>
+      </button>`
+      )
+      .join('')
+    pop.querySelectorAll('[data-pick-prio]').forEach((b) => {
+      b.addEventListener('click', (e) => {
+        e.stopPropagation()
+        state.composerPriority = Number(b.getAttribute('data-pick-prio')) || 0
+        closeAllPickers()
+        renderPriorityControl()
+      })
+    })
   }
 
   function renderListControl() {
+    const grp = document.getElementById('pillListGroup')
     const btn = document.getElementById('btnPickList')
     const found = state.lists.find((l) => l.id === state.composerListId)
     if (found) {
-      btn.innerHTML = `<span class="ring" style="--ring-color:${esc(found.color || '#3b82f6')};width:8px;height:8px;border-width:1.8px"></span><span>${esc(found.title)}</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>`
-      btn.classList.add('active')
+      btn.innerHTML = `<span class="ring" style="--ring-color:${esc(found.color || '#3b82f6')};width:8px;height:8px;border-width:1.8px"></span><span class="prop-pill-text">${esc(found.title)}</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>`
+      grp.classList.add('has-value')
     } else {
-      btn.innerHTML = `<span class="ring" style="--ring-color:var(--prism-dim);width:8px;height:8px;border-width:1.6px;opacity:0.55"></span><span>无</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>`
-      btn.classList.remove('active')
+      btn.innerHTML = `<span class="ring" style="--ring-color:var(--prism-dim);width:8px;height:8px;border-width:1.6px;opacity:0.55"></span><span class="prop-pill-text">清单</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>`
+      grp.classList.remove('has-value')
     }
+    grp.classList.toggle('is-open', state.activePicker === 'list')
   }
 
   function renderDatePickerPop() {
     const pop = document.getElementById('datePickerPop')
+    if (state.datePopView === 'repeat') {
+      const curRule = state.composerRrule || ''
+      const isPreset = REPEAT_PRESETS.some((p) => p.rrule === curRule) && state.composerRepeatMode !== 'completion'
+      pop.innerHTML = `
+        <div class="pop-sub-head">
+          <button type="button" class="pop-back-btn" id="repBackCal"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>返回</button>
+          <span class="cal-month-label">重复频率</span>
+          <span style="width:42px"></span>
+        </div>
+        <div class="repeat-grid">
+          ${REPEAT_PRESETS.map(
+            (p) => `<button type="button" class="chip-btn ${isPreset && curRule === p.rrule ? 'active' : ''}" data-pick-rep="${esc(p.rrule)}">${esc(p.label)}</button>`
+          ).join('')}
+          <button type="button" class="chip-btn ${curRule && !isPreset ? 'active' : ''}" id="btnOpenCustomRep">自定义…</button>
+        </div>
+      `
+      pop.querySelector('#repBackCal').addEventListener('click', (e) => {
+        e.stopPropagation()
+        state.datePopView = 'calendar'
+        renderDatePickerPop()
+      })
+      pop.querySelectorAll('[data-pick-rep]').forEach((b) => {
+        b.addEventListener('click', (e) => {
+          e.stopPropagation()
+          state.composerRrule = b.getAttribute('data-pick-rep') || ''
+          state.composerRepeatMode = 'schedule'
+          if (state.composerRrule && !state.composerDate && !state.composerStartDate) {
+            state.composerDate = state.today || ''
+            state.composerBucket = ''
+          }
+          state.datePopView = 'calendar'
+          renderDateControls()
+          renderDatePickerPop()
+        })
+      })
+      pop.querySelector('#btnOpenCustomRep').addEventListener('click', (e) => {
+        e.stopPropagation()
+        state.datePopView = 'repeat-custom'
+        renderDatePickerPop()
+      })
+      return
+    }
+
+    if (state.datePopView === 'repeat-custom') {
+      const parsed = parseUiRRule(state.composerRrule) || { freq: 'WEEKLY', interval: 1, byday: [], count: '', until: '' }
+      const endType = parsed.until ? 'until' : parsed.count ? 'count' : 'never'
+      const mode = state.composerRepeatMode === 'completion' ? 'completion' : 'schedule'
+      pop.innerHTML = `
+        <div class="pop-sub-head">
+          <button type="button" class="pop-back-btn" id="repBackList"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>返回</button>
+          <span class="cal-month-label">自定义重复</span>
+          <span style="width:42px"></span>
+        </div>
+        <div class="custom-rep-form">
+          <div class="custom-rep-row">
+            <span style="color:var(--prism-dim)">每</span>
+            <input type="number" min="1" max="99" id="cRepInterval" class="time-native-input" style="width:66px;text-align:center" value="${parsed.interval}" />
+            <select id="cRepFreq" class="meta-select" style="flex:1">
+              <option value="HOURLY" ${parsed.freq === 'HOURLY' ? 'selected' : ''}>小时</option>
+              <option value="DAILY" ${parsed.freq === 'DAILY' ? 'selected' : ''}>天</option>
+              <option value="WEEKLY" ${parsed.freq === 'WEEKLY' ? 'selected' : ''}>周</option>
+              <option value="MONTHLY" ${parsed.freq === 'MONTHLY' ? 'selected' : ''}>月</option>
+              <option value="YEARLY" ${parsed.freq === 'YEARLY' ? 'selected' : ''}>年</option>
+            </select>
+          </div>
+          <div id="cRepWeekdaysWrap" style="display:${parsed.freq === 'WEEKLY' ? 'block' : 'none'}">
+            <div class="weekday-row">
+              ${UI_WEEKDAYS.map((w) => `<button type="button" class="weekday-btn ${parsed.byday.includes(w.code) ? 'active' : ''}" data-c-day="${w.code}">${w.label}</button>`).join('')}
+            </div>
+          </div>
+          <div class="custom-rep-row">
+            <span style="color:var(--prism-dim)">基准</span>
+            <div class="seg-group">
+              <button type="button" class="seg-btn ${mode === 'schedule' ? 'active' : ''}" data-c-mode="schedule">固定日程</button>
+              <button type="button" class="seg-btn accent ${mode === 'completion' ? 'active' : ''}" data-c-mode="completion">按完成日顺延</button>
+            </div>
+          </div>
+          <div style="font-size:11px;color:var(--prism-dim);line-height:1.35;margin-top:-4px" id="cRepModeHint">
+            ${mode === 'completion' ? '勾选完成后，从完成当天起顺延一个周期' : '按原计划日期固定推进下一次到期日'}
+          </div>
+          <div class="custom-rep-row">
+            <span style="color:var(--prism-dim)">结束</span>
+            <select id="cRepEndType" class="meta-select" style="flex:1">
+              <option value="never" ${endType === 'never' ? 'selected' : ''}>永不结束</option>
+              <option value="until" ${endType === 'until' ? 'selected' : ''}>截止日期</option>
+              <option value="count" ${endType === 'count' ? 'selected' : ''}>重复次数</option>
+            </select>
+          </div>
+          <input type="date" id="cRepUntil" class="time-native-input" value="${esc(parsed.until || '')}" style="display:${endType === 'until' ? 'block' : 'none'}" />
+          <div id="cRepCountWrap" class="custom-rep-row" style="display:${endType === 'count' ? 'flex' : 'none'}">
+            <span style="color:var(--prism-dim)">共重复</span>
+            <input type="number" min="1" max="999" id="cRepCount" class="time-native-input" style="width:82px;text-align:center" value="${esc(parsed.count || '5')}" />
+            <span style="color:var(--prism-dim)">次</span>
+          </div>
+        </div>
+        <div class="picker-foot">
+          <button type="button" class="btn-ghost" id="cRepCancel" style="height:24px;padding:0 8px">取消</button>
+          <button type="button" class="btn-primary" id="cRepApply" style="height:24px;padding:0 12px;font-size:12px">应用</button>
+        </div>
+      `
+      let customMode = mode
+      const selectedDays = new Set(parsed.byday)
+      pop.querySelector('#repBackList').addEventListener('click', (e) => {
+        e.stopPropagation()
+        state.datePopView = 'repeat'
+        renderDatePickerPop()
+      })
+      pop.querySelector('#cRepFreq').addEventListener('change', (e) => {
+        pop.querySelector('#cRepWeekdaysWrap').style.display = e.target.value === 'WEEKLY' ? 'block' : 'none'
+      })
+      pop.querySelectorAll('[data-c-day]').forEach((b) => {
+        b.addEventListener('click', (e) => {
+          e.stopPropagation()
+          const c = b.getAttribute('data-c-day')
+          if (selectedDays.has(c)) selectedDays.delete(c)
+          else selectedDays.add(c)
+          b.classList.toggle('active', selectedDays.has(c))
+        })
+      })
+      pop.querySelectorAll('[data-c-mode]').forEach((b) => {
+        b.addEventListener('click', (e) => {
+          e.stopPropagation()
+          customMode = b.getAttribute('data-c-mode') === 'completion' ? 'completion' : 'schedule'
+          pop.querySelectorAll('[data-c-mode]').forEach((x) => x.classList.toggle('active', x.getAttribute('data-c-mode') === customMode))
+          pop.querySelector('#cRepModeHint').textContent =
+            customMode === 'completion' ? '勾选完成后，从完成当天起顺延一个周期' : '按原计划日期固定推进下一次到期日'
+        })
+      })
+      pop.querySelector('#cRepEndType').addEventListener('change', (e) => {
+        const v = e.target.value
+        pop.querySelector('#cRepUntil').style.display = v === 'until' ? 'block' : 'none'
+        pop.querySelector('#cRepCountWrap').style.display = v === 'count' ? 'flex' : 'none'
+      })
+      pop.querySelector('#cRepCancel').addEventListener('click', (e) => {
+        e.stopPropagation()
+        state.datePopView = 'repeat'
+        renderDatePickerPop()
+      })
+      pop.querySelector('#cRepApply').addEventListener('click', (e) => {
+        e.stopPropagation()
+        const freq = pop.querySelector('#cRepFreq').value
+        const interval = Math.max(1, Number.parseInt(pop.querySelector('#cRepInterval').value || '1', 10) || 1)
+        const et = pop.querySelector('#cRepEndType').value
+        const until = et === 'until' ? pop.querySelector('#cRepUntil').value : ''
+        const count = et === 'count' ? pop.querySelector('#cRepCount').value : ''
+        state.composerRrule = serializeUiRRule({
+          freq,
+          interval,
+          byday: freq === 'WEEKLY' ? [...selectedDays] : [],
+          until,
+          count
+        })
+        state.composerRepeatMode = customMode
+        if (state.composerRrule && !state.composerDate && !state.composerStartDate) {
+          state.composerDate = state.today || ''
+          state.composerBucket = ''
+        }
+        state.datePopView = 'calendar'
+        renderDateControls()
+        renderDatePickerPop()
+      })
+      return
+    }
+
+    const start = state.composerStartDate || ''
+    const val = state.composerDate || ''
+    const rangeMode = Boolean(state.composerDateRangeMode)
+    const tomorrow = state.today ? addDays(state.today, 1) : ''
+    const isToday = Boolean(!start && val && val === state.today)
+    const isTomorrow = Boolean(!start && val && val === tomorrow)
+    const isWeek = Boolean(!start && val && val === state.weekEnd && state.weekEnd !== state.today && state.weekEnd !== tomorrow)
+    const curHorizon = !start && !val ? state.composerBucket : ''
+    const repLabel = describeUiRRule(state.composerRrule, state.composerRepeatMode) || '永不'
     const y = state.pickerCalYear
     const m = state.pickerCalMonth
     const first = new Date(y, m, 1)
     const startDow = first.getDay()
-    const startDate = new Date(y, m, 1 - startDow)
+    const startDateObj = new Date(y, m, 1 - startDow)
     const cells = []
     for (let i = 0; i < 42; i++) {
-      const d = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + i)
+      const d = new Date(startDateObj.getFullYear(), startDateObj.getMonth(), startDateObj.getDate() + i)
       const ds = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
       const muted = d.getMonth() !== m ? 'muted' : ''
       const isT = ds === state.today ? 'today' : ''
-      const isSel = ds === state.composerDate ? 'selected' : ''
-      cells.push(`<button type="button" class="cal-day ${muted} ${isT} ${isSel}" data-pick-day="${ds}">${d.getDate()}</button>`)
+      let rangeCls = ''
+      if (rangeMode && start && val) {
+        if (ds === start) rangeCls = 'range-start'
+        else if (ds === val) rangeCls = 'range-end'
+        else if (ds > start && ds < val) rangeCls = 'in-range'
+      } else if (rangeMode && start && ds === start) {
+        rangeCls = 'range-start'
+      } else if (!rangeMode && ds === val) {
+        rangeCls = 'selected'
+      }
+      cells.push(`<button type="button" class="cal-day ${muted} ${isT} ${rangeCls}" data-pick-day="${ds}">${d.getDate()}</button>`)
     }
+    const rangeHint = rangeMode
+      ? start && val
+        ? `${fmtShortDate(start)} → ${fmtShortDate(val)}`
+        : start
+          ? `${fmtShortDate(start)} → 选结束日`
+          : '点选开始日期'
+      : ''
+
     pop.innerHTML = `
+      <div class="date-presets-grid">
+        <button type="button" class="chip-btn ${isToday ? 'active' : ''}" data-pop-date="today">今天</button>
+        <button type="button" class="chip-btn ${isTomorrow ? 'active' : ''}" data-pop-date="tomorrow">明天</button>
+        <button type="button" class="chip-btn ${isWeek ? 'active' : ''}" data-pop-date="week">本周</button>
+        <button type="button" class="chip-btn ${curHorizon === 'month' ? 'active' : ''}" data-pop-horizon="month">本月</button>
+        <button type="button" class="chip-btn ${curHorizon === 'quarter' ? 'active' : ''}" data-pop-horizon="quarter">本季</button>
+        <button type="button" class="chip-btn ${curHorizon === 'year' ? 'active' : ''}" data-pop-horizon="year">本年</button>
+      </div>
+      <div class="date-mode-bar">
+        <div class="seg-group">
+          <button type="button" class="seg-btn ${!rangeMode ? 'active' : ''}" data-date-mode="single">单日</button>
+          <button type="button" class="seg-btn accent ${rangeMode ? 'active' : ''}" data-date-mode="range">时间段</button>
+        </div>
+        <span class="date-range-preview">${esc(rangeHint)}</span>
+      </div>
       <div class="cal-nav">
         <button type="button" class="icon-btn" id="calPrevM" style="width:24px;height:24px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg></button>
         <span class="cal-month-label">${y}年${m + 1}月</span>
@@ -2269,11 +3314,64 @@
       </div>
       <div class="cal-weekdays"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
       <div class="cal-grid">${cells.join('')}</div>
+      <button type="button" class="pop-nav-row" id="btnOpenRepeatView">
+        <span style="display:inline-flex;align-items:center;gap:6px;color:var(--prism-dim)">
+          <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+          重复
+        </span>
+        <span style="display:inline-flex;align-items:center;gap:4px;color:${state.composerRrule ? 'var(--prism-theme-text)' : 'var(--prism-dim)'};font-weight:${state.composerRrule ? '500' : '400'}">
+          ${esc(repLabel)}
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+        </span>
+      </button>
       <div class="picker-foot">
-        <button type="button" class="btn-ghost" id="calClear" style="height:24px;padding:0 8px">清除</button>
-        <button type="button" class="chip-btn" id="calToday">今天</button>
+        <button type="button" class="btn-ghost" id="calClear" style="height:24px;padding:0 8px">清除日期</button>
+        <button type="button" class="btn-primary" id="calDone" style="height:24px;padding:0 12px;font-size:12px">完成</button>
       </div>
     `
+    pop.querySelectorAll('[data-date-mode]').forEach((b) => {
+      b.addEventListener('click', (e) => {
+        e.stopPropagation()
+        const isRange = b.getAttribute('data-date-mode') === 'range'
+        state.composerDateRangeMode = isRange
+        if (isRange) {
+          if (!state.composerStartDate && state.composerDate) {
+            state.composerStartDate = state.composerDate
+            state.composerDate = ''
+          }
+        } else {
+          if (!state.composerDate && state.composerStartDate) {
+            state.composerDate = state.composerStartDate
+          }
+          state.composerStartDate = ''
+        }
+        renderDateControls()
+        renderDatePickerPop()
+      })
+    })
+    pop.querySelectorAll('[data-pop-date]').forEach((b) => {
+      b.addEventListener('click', (e) => {
+        e.stopPropagation()
+        const p = b.getAttribute('data-pop-date')
+        state.composerDateRangeMode = false
+        state.composerStartDate = ''
+        state.composerDate = p === 'today' ? state.today : p === 'tomorrow' ? addDays(state.today, 1) : state.weekEnd
+        state.composerBucket = ''
+        renderDateControls()
+        renderDatePickerPop()
+      })
+    })
+    pop.querySelectorAll('[data-pop-horizon]').forEach((b) => {
+      b.addEventListener('click', (e) => {
+        e.stopPropagation()
+        state.composerDateRangeMode = false
+        state.composerStartDate = ''
+        state.composerDate = ''
+        state.composerBucket = b.getAttribute('data-pop-horizon') || 'later'
+        renderDateControls()
+        renderDatePickerPop()
+      })
+    })
     pop.querySelector('#calPrevM').addEventListener('click', (e) => {
       e.stopPropagation()
       if (state.pickerCalMonth === 0) { state.pickerCalYear -= 1; state.pickerCalMonth = 11 } else state.pickerCalMonth -= 1
@@ -2284,88 +3382,179 @@
       if (state.pickerCalMonth === 11) { state.pickerCalYear += 1; state.pickerCalMonth = 0 } else state.pickerCalMonth += 1
       renderDatePickerPop()
     })
+    pop.querySelector('#btnOpenRepeatView').addEventListener('click', (e) => {
+      e.stopPropagation()
+      state.datePopView = 'repeat'
+      renderDatePickerPop()
+    })
     pop.querySelector('#calClear').addEventListener('click', (e) => {
       e.stopPropagation()
+      state.composerStartDate = ''
       state.composerDate = ''
+      state.composerDateRangeMode = false
+      state.composerBucket = 'later'
+      state.composerRrule = ''
+      state.composerRepeatMode = 'schedule'
       closeAllPickers()
       renderDateControls()
     })
-    pop.querySelector('#calToday').addEventListener('click', (e) => {
+    pop.querySelector('#calDone').addEventListener('click', (e) => {
       e.stopPropagation()
-      state.composerDate = state.today
+      if (state.composerDateRangeMode && state.composerStartDate && !state.composerDate) {
+        state.composerDate = state.composerStartDate
+        state.composerStartDate = ''
+        state.composerDateRangeMode = false
+      }
       closeAllPickers()
       renderDateControls()
     })
     pop.querySelectorAll('[data-pick-day]').forEach((b) => {
       b.addEventListener('click', (e) => {
         e.stopPropagation()
-        state.composerDate = b.getAttribute('data-pick-day')
-        closeAllPickers()
+        const picked = b.getAttribute('data-pick-day')
+        state.composerBucket = ''
+        if (!state.composerDateRangeMode) {
+          state.composerStartDate = ''
+          state.composerDate = picked
+          renderDateControls()
+          renderDatePickerPop()
+          return
+        }
+        // 时间段选择：第 1 次定开始日，第 2 次定结束日（自动纠序），第 3 次重选新起点
+        if (!state.composerStartDate || (state.composerStartDate && state.composerDate)) {
+          state.composerStartDate = picked
+          state.composerDate = ''
+        } else if (picked < state.composerStartDate) {
+          state.composerDate = state.composerStartDate
+          state.composerStartDate = picked
+        } else if (picked === state.composerStartDate) {
+          state.composerDate = picked
+        } else {
+          state.composerDate = picked
+        }
         renderDateControls()
+        renderDatePickerPop()
       })
     })
   }
 
   function renderTimePickerPop() {
     const pop = document.getElementById('timePickerPop')
-    const parts = (state.composerTime || '09:00').split(':')
-    const selH = parts[0] || '09'
-    const selM = parts[1] || '00'
-    const presets = ['09:00', '12:00', '15:00', '18:00', '20:00', '22:00']
-    const hours = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))
-    const mins = ['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55']
+    const presets = ['09:00', '10:00', '14:00', '16:00', '18:00', '20:00']
+    const startT = state.composerTime || ''
+    const endT = state.composerEndTime || ''
+    const spanMins = startT && endT ? diffMinutesHHMM(startT, endT) : 0
+    const tb = Number(state.composerTimeBlock || 0)
+    const activeDur = spanMins || tb
     pop.innerHTML = `
       <div class="time-presets">
-        ${presets.map((t) => `<button type="button" class="chip-btn ${state.composerTime === t ? 'active' : ''}" style="justify-content:center" data-preset-t="${t}">${t}</button>`).join('')}
+        ${presets.map((t) => `<button type="button" class="chip-btn ${startT === t ? 'active' : ''}" style="justify-content:center" data-preset-t="${t}">${t}</button>`).join('')}
       </div>
-      <div class="time-cols">
-        <div>
-          <div class="time-col-head">时</div>
-          <div class="time-scroll" id="timeHScroll">
-            ${hours.map((h) => `<button type="button" class="time-opt ${state.composerTime && h === selH ? 'selected' : ''}" data-pick-h="${h}">${h}</button>`).join('')}
-          </div>
+      <div class="time-inputs-grid">
+        <div class="time-field">
+          <label for="tStartInput">开始时间</label>
+          <input type="time" id="tStartInput" class="time-native-input" value="${esc(startT)}" />
         </div>
-        <div>
-          <div class="time-col-head">分</div>
-          <div class="time-scroll" id="timeMScroll">
-            ${mins.map((mi) => `<button type="button" class="time-opt ${state.composerTime && mi === selM ? 'selected' : ''}" data-pick-m="${mi}">${mi}</button>`).join('')}
-          </div>
+        <div class="time-field">
+          <label for="tEndInput">结束时间（可选）</label>
+          <input type="time" id="tEndInput" class="time-native-input" value="${esc(endT)}" />
         </div>
+      </div>
+      <div class="time-block-sec">
+        <div class="time-block-head">
+          <span>快捷时段</span>
+          <span>${spanMins > 0 ? `共 ${spanMins} 分钟` : '单点时间'}</span>
+        </div>
+        <div class="time-block-grid" style="grid-template-columns:repeat(5,1fr)">
+          ${[0, 30, 60, 90, 120].map((v) => `<button type="button" class="chip-btn ${activeDur === v ? 'active' : ''}" style="padding:0;font-size:11.5px" data-pop-dur="${v}">${v === 0 ? '单点' : v === 120 ? '2h' : `${v}分`}</button>`).join('')}
+        </div>
+        <label class="sentinel-check" style="margin-top:2px">
+          <input type="checkbox" id="tSyncCal" ${tb > 0 ? 'checked' : ''} /> 同步写入日历时间块
+        </label>
       </div>
       <div class="picker-foot">
-        <button type="button" class="btn-ghost" id="timeClear" style="height:24px;padding:0 8px">清除提醒</button>
-        <button type="button" class="btn-primary" id="timeDone" style="height:24px;padding:0 10px;font-size:12px">确定</button>
+        <button type="button" class="btn-ghost" id="timeClear" style="height:24px;padding:0 8px">清除时间</button>
+        <button type="button" class="btn-primary" id="timeDone" style="height:24px;padding:0 12px;font-size:12px">确定</button>
       </div>
     `
     pop.querySelectorAll('[data-preset-t]').forEach((b) => {
       b.addEventListener('click', (e) => {
         e.stopPropagation()
+        const prevDur = state.composerTime && state.composerEndTime ? diffMinutesHHMM(state.composerTime, state.composerEndTime) : 0
         state.composerTime = b.getAttribute('data-preset-t')
-        closeAllPickers()
-        renderTimeControls()
-      })
-    })
-    pop.querySelectorAll('[data-pick-h]').forEach((b) => {
-      b.addEventListener('click', (e) => {
-        e.stopPropagation()
-        const curM = (state.composerTime || '09:00').split(':')[1] || '00'
-        state.composerTime = `${b.getAttribute('data-pick-h')}:${curM}`
+        if (prevDur > 0) {
+          state.composerEndTime = addMinutesToHHMM(state.composerTime, prevDur)
+          if (state.composerTimeBlock > 0) state.composerTimeBlock = diffMinutesHHMM(state.composerTime, state.composerEndTime)
+        }
         renderTimeControls()
         renderTimePickerPop()
       })
     })
-    pop.querySelectorAll('[data-pick-m]').forEach((b) => {
+    pop.querySelector('#tStartInput').addEventListener('change', (e) => {
+      state.composerTime = e.target.value || ''
+      if (!state.composerTime) {
+        state.composerEndTime = ''
+        state.composerTimeBlock = 0
+      } else if (state.composerEndTime) {
+        const d = diffMinutesHHMM(state.composerTime, state.composerEndTime)
+        if (d <= 0) state.composerEndTime = ''
+        if (state.composerTimeBlock > 0) state.composerTimeBlock = d || 30
+      }
+      renderTimeControls()
+      renderTimePickerPop()
+    })
+    pop.querySelector('#tEndInput').addEventListener('change', (e) => {
+      const nextEnd = e.target.value || ''
+      if (!nextEnd) {
+        state.composerEndTime = ''
+        if (state.composerTimeBlock > 0) state.composerTimeBlock = 0
+      } else {
+        if (!state.composerTime) state.composerTime = '09:00'
+        const d = diffMinutesHHMM(state.composerTime, nextEnd)
+        if (d <= 0) {
+          notify('结束时间需晚于开始时间', 'info')
+          state.composerEndTime = ''
+        } else {
+          state.composerEndTime = nextEnd
+          state.composerTimeBlock = d
+        }
+      }
+      renderTimeControls()
+      renderTimePickerPop()
+    })
+    pop.querySelectorAll('[data-pop-dur]').forEach((b) => {
       b.addEventListener('click', (e) => {
         e.stopPropagation()
-        const curH = (state.composerTime || '09:00').split(':')[0] || '09'
-        state.composerTime = `${curH}:${b.getAttribute('data-pick-m')}`
+        const mins = Number(b.getAttribute('data-pop-dur')) || 0
+        if (mins === 0) {
+          state.composerEndTime = ''
+          state.composerTimeBlock = 0
+        } else {
+          if (!state.composerTime) state.composerTime = '10:00'
+          state.composerEndTime = addMinutesToHHMM(state.composerTime, mins)
+          state.composerTimeBlock = diffMinutesHHMM(state.composerTime, state.composerEndTime) || mins
+        }
         renderTimeControls()
         renderTimePickerPop()
       })
+    })
+    pop.querySelector('#tSyncCal').addEventListener('change', (e) => {
+      if (e.target.checked) {
+        if (!state.composerTime) state.composerTime = '10:00'
+        const d = state.composerEndTime ? diffMinutesHHMM(state.composerTime, state.composerEndTime) : 0
+        state.composerTimeBlock = d > 0 ? d : 30
+        if (!state.composerEndTime) state.composerEndTime = addMinutesToHHMM(state.composerTime, state.composerTimeBlock)
+      } else {
+        state.composerTimeBlock = 0
+      }
+      renderTimeControls()
+      renderTimePickerPop()
     })
     pop.querySelector('#timeClear').addEventListener('click', (e) => {
       e.stopPropagation()
       state.composerTime = ''
+      state.composerEndTime = ''
+      state.composerTimeBlock = 0
       closeAllPickers()
       renderTimeControls()
     })
@@ -2421,11 +3610,14 @@
     if (was) {
       renderDateControls()
       renderTimeControls()
+      renderPriorityControl()
+      renderListControl()
       return
     }
     state.activePicker = kind
     if (kind === 'date') {
-      const refStr = state.composerDate || state.today
+      state.datePopView = 'calendar'
+      const refStr = state.composerStartDate || state.composerDate || state.today
       if (refStr) {
         const p = refStr.split('-').map(Number)
         if (p.length === 3) { state.pickerCalYear = p[0]; state.pickerCalMonth = p[1] - 1 }
@@ -2434,41 +3626,71 @@
       const pop = document.getElementById('datePickerPop')
       pop.style.display = 'flex'
       positionFloatingPop(pop, document.getElementById('btnPickDate'))
-      renderDateControls()
     } else if (kind === 'time') {
       renderTimePickerPop()
       const pop = document.getElementById('timePickerPop')
       pop.style.display = 'flex'
       positionFloatingPop(pop, document.getElementById('btnPickTime'))
-      renderTimeControls()
+    } else if (kind === 'priority') {
+      renderPriorityPickerPop()
+      const pop = document.getElementById('priorityPickerPop')
+      pop.style.display = 'flex'
+      positionFloatingPop(pop, document.getElementById('btnPickPriority'))
     } else if (kind === 'list') {
       renderListPickerPop()
       const pop = document.getElementById('listPickerPop')
       pop.style.display = 'flex'
       positionFloatingPop(pop, document.getElementById('btnPickList'))
     }
+    renderDateControls()
+    renderTimeControls()
+    renderPriorityControl()
+    renderListControl()
   }
 
   function renderComposerExtras() {
+    const grp = document.getElementById('pillSpaceGroup')
     const lbl = document.getElementById('fSpaceLabel')
+    const bindBtn = document.getElementById('btnBindSpace')
+    const swapBtn = document.getElementById('btnSwapSpace')
     const clearBtn = document.getElementById('btnClearSpace')
+    const curTarget = (state.spaceContext && (state.spaceContext.activeFileRel || state.spaceContext.dirRel)) || ''
     if (state.composerSpaceRef) {
-      lbl.style.display = 'inline-flex'
-      lbl.textContent = state.composerSpaceRef.split('/').pop() || state.composerSpaceRef
-      lbl.title = state.composerSpaceRef
+      const leaf = state.composerSpaceRef.split('/').pop() || state.composerSpaceRef
+      lbl.textContent = leaf
+      bindBtn.title = `点击在文件空间中打开：${state.composerSpaceRef}`
+      grp.classList.add('has-value')
       clearBtn.style.display = 'inline-flex'
+      const canSwap = Boolean(curTarget && curTarget !== state.composerSpaceRef)
+      swapBtn.style.display = canSwap ? 'inline-flex' : 'none'
+      if (canSwap) swapBtn.title = `替换为当前空间：${curTarget}`
     } else {
-      lbl.style.display = 'none'
+      lbl.textContent = '关联空间'
+      bindBtn.title = curTarget ? `关联当前空间：${curTarget}` : '关联当前文件空间'
+      grp.classList.remove('has-value')
+      swapBtn.style.display = 'none'
       clearBtn.style.display = 'none'
     }
+
     document.querySelectorAll('[data-assignee]').forEach((b) => {
       b.classList.toggle('active', b.getAttribute('data-assignee') === state.composerAssignee)
     })
-    document.querySelectorAll('[data-tb]').forEach((b) => {
-      b.classList.toggle('active', Number(b.getAttribute('data-tb')) === Number(state.composerTimeBlock || 0))
-    })
     document.getElementById('agentBox').style.display = state.composerAssignee === 'agent' ? 'flex' : 'none'
+
+    const activeSummary = []
+    if (state.composerAssignee === 'agent') activeSummary.push('Prism 到点执行')
+    if (state.composerTriggerKind && TRIGGER_LABELS[state.composerTriggerKind]) {
+      activeSummary.push(TRIGGER_LABELS[state.composerTriggerKind])
+    }
+    const toggleBtn = document.getElementById('btnToggleAuto')
+    toggleBtn.classList.toggle('has-active', activeSummary.length > 0)
+    toggleBtn.classList.toggle('is-open', state.composerAutoExpanded)
+    document.getElementById('autoSummary').textContent =
+      activeSummary.length > 0 ? activeSummary.join(' · ') : '定时执行 · 哨兵'
+    document.getElementById('autoPanel').style.display = state.composerAutoExpanded ? 'flex' : 'none'
+
     renderTriggerControls()
+    requestAnimationFrame(clampComposerInViewport)
   }
 
   function renderTriggerControls() {
@@ -2600,24 +3822,40 @@
     state.composerOpen = true
     state.editingId = item ? item.id : null
     state.composerBucket = item ? (item.manualBucket || item.bucket || '') : ''
+    state.composerStartDate = item ? item.startDate || '' : ''
     state.composerDate = item ? item.dueDate || '' : ''
+    state.composerDateRangeMode = Boolean(state.composerStartDate && state.composerDate && state.composerStartDate !== state.composerDate)
     state.composerTime = item && item.remindAt ? fmtTimeFromIso(item.remindAt) : ''
+    state.composerEndTime = item && item.endTime ? item.endTime : ''
+    state.composerTimeBlock = item ? Number(item.timeBlockMinutes || 0) : 0
+    if (state.composerTime && !state.composerEndTime && state.composerTimeBlock > 0) {
+      state.composerEndTime = addMinutesToHHMM(state.composerTime, state.composerTimeBlock)
+    }
+    state.composerPriority = item ? Number(item.priority || 0) : 0
+    state.composerSubtasks = item && Array.isArray(item.subtasks)
+      ? item.subtasks.map((s) => ({ id: s.id || `st_${Math.random().toString(36).slice(2, 8)}`, title: s.title || '', completed: Boolean(s.completed) }))
+      : []
+    state.composerRrule = item ? item.rrule || '' : ''
+    state.composerRepeatMode = item && item.repeatMode === 'completion' ? 'completion' : 'schedule'
     state.composerListId = item ? item.listId || '' : state.filterListId || ''
     state.composerAssignee = item && item.assignee === 'agent' ? 'agent' : 'human'
     state.composerSpaceRef = item ? item.spaceRef || '' : ''
     state.composerSpaceMountId = item ? item.spaceMountId || '' : ''
-    state.composerTimeBlock = item ? Number(item.timeBlockMinutes || 0) : 0
     const tr = item && item.trigger ? item.trigger : null
     state.composerTriggerKind = tr ? tr.kind || '' : ''
     state.composerTriggerStatus = tr ? tr.status || 'watching' : 'watching'
     state.composerTriggerOnce = tr ? tr.once !== false : true
     state.composerTriggerAgentFollow = tr ? tr.followUpAction === 'agent' : false
+    state.composerAutoExpanded = state.composerAssignee === 'agent' || Boolean(state.composerTriggerKind)
     document.getElementById('btnTopNew').classList.add('active')
     document.getElementById('composer').style.display = 'flex'
     document.getElementById('fTitle').value = item ? item.title : ''
     document.getElementById('fNotes').value = item ? item.notes || '' : ''
+    document.getElementById('newSubtaskInput').value = ''
+    autoResizeNotes()
+    renderSubtasksEditor()
     document.getElementById('fAgentPrompt').value = item ? item.agentPrompt || '' : ''
-    document.getElementById('fRrule').value = item ? item.rrule || '' : ''
+    document.getElementById('fRrule').value = item && /^(?:daily@|weekly:)/i.test(item.rrule || '') ? item.rrule : ''
     document.getElementById('fTrigCondition').value = tr ? tr.condition || '' : ''
     document.getElementById('fTrigRelDir').value = tr ? tr.relDir || '' : ''
     document.getElementById('fTrigExts').value = tr && Array.isArray(tr.extensions) ? tr.extensions.join(', ') : ''
@@ -2631,6 +3869,7 @@
     document.getElementById('btnSubmit').textContent = item ? '保存' : '创建'
     renderDateControls()
     renderTimeControls()
+    renderPriorityControl()
     renderListControl()
     renderComposerExtras()
     positionComposerNear(anchorRect)
@@ -2650,12 +3889,26 @@
   async function submitComposer() {
     const title = document.getElementById('fTitle').value.trim()
     if (!title) return
+    const pendingSub = document.getElementById('newSubtaskInput').value.trim()
+    const finalSubtasks = state.composerSubtasks
+      .map((s) => ({ id: s.id, title: String(s.title || '').trim(), completed: Boolean(s.completed) }))
+      .filter((s) => s.title)
+    if (pendingSub) {
+      finalSubtasks.push({ id: `st_${Date.now().toString(36)}`, title: pendingSub, completed: false })
+    }
     const notes = document.getElementById('fNotes').value.trim()
-    const dueDate = state.composerDate || ''
+    let startDate = state.composerStartDate || ''
+    let dueDate = state.composerDate || ''
+    if (startDate && !dueDate) {
+      dueDate = startDate
+      startDate = ''
+    }
     const timeVal = state.composerTime || ''
+    const endTime = timeVal ? state.composerEndTime || '' : ''
     const listId = state.composerListId || ''
     const agentPrompt = document.getElementById('fAgentPrompt').value.trim()
-    const rrule = state.composerAssignee === 'agent' ? document.getElementById('fRrule').value || '' : ''
+    const agentRrule = state.composerAssignee === 'agent' ? document.getElementById('fRrule').value || '' : ''
+    const rrule = state.composerRrule || agentRrule || ''
     const trigKind = state.composerTriggerKind || ''
     const triggerPayload = trigKind
       ? {
@@ -2675,15 +3928,20 @@
     const payload = {
       title,
       notes,
+      startDate,
       dueDate,
       remindAt: timeVal,
-      ...(!dueDate && state.composerBucket ? { bucket: state.composerBucket } : {}),
+      endTime,
+      ...(!dueDate && !startDate && state.composerBucket ? { bucket: state.composerBucket } : {}),
       listId,
+      priority: Number(state.composerPriority || 0),
+      subtasks: finalSubtasks,
       spaceRef: state.composerSpaceRef,
       spaceMountId: state.composerSpaceMountId,
       assignee: state.composerAssignee,
       agentPrompt,
       rrule,
+      repeatMode: state.composerRepeatMode || 'schedule',
       timeBlockMinutes: state.composerTimeBlock,
       trigger: triggerPayload
     }
@@ -2755,15 +4013,53 @@
       const r = await invoke('thingsSync', { mode: 'exportIcs' })
       if (r && r.ok) notify('已刷新 Things/Things.ics', 'success')
     })
-    document.querySelectorAll('[data-tb]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.composerTimeBlock = Number(btn.getAttribute('data-tb')) || 0
-        if (state.composerTimeBlock > 0 && !state.composerTime) {
-          state.composerTime = '10:00'
-          renderTimeControls()
-        }
-        renderComposerExtras()
-      })
+    document.getElementById('fNotes').addEventListener('input', autoResizeNotes)
+    document.getElementById('composer').addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        e.preventDefault()
+        void submitComposer()
+      }
+    })
+    document.getElementById('btnToggleAuto').addEventListener('click', () => {
+      state.composerAutoExpanded = !state.composerAutoExpanded
+      renderComposerExtras()
+    })
+    document.getElementById('btnClearDate').addEventListener('click', (e) => {
+      e.stopPropagation()
+      closeAllPickers()
+      state.composerStartDate = ''
+      state.composerDate = ''
+      state.composerDateRangeMode = false
+      state.composerBucket = 'later'
+      state.composerRrule = ''
+      state.composerRepeatMode = 'schedule'
+      renderDateControls()
+    })
+    document.getElementById('btnClearTime').addEventListener('click', (e) => {
+      e.stopPropagation()
+      closeAllPickers()
+      state.composerTime = ''
+      state.composerEndTime = ''
+      state.composerTimeBlock = 0
+      renderTimeControls()
+    })
+    document.getElementById('btnClearPriority').addEventListener('click', (e) => {
+      e.stopPropagation()
+      closeAllPickers()
+      state.composerPriority = 0
+      renderPriorityControl()
+    })
+    document.getElementById('newSubtaskInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault()
+        const inp = e.target
+        const txt = inp.value.trim()
+        if (!txt) return
+        state.composerSubtasks.push({ id: `st_${Date.now().toString(36)}_${state.composerSubtasks.length}`, title: txt, completed: false })
+        inp.value = ''
+        renderSubtasksEditor()
+        inp.focus()
+      }
     })
     document.getElementById('btnScopeSpace').addEventListener('click', async () => {
       state.scopeToCurrentSpace = !state.scopeToCurrentSpace
@@ -2783,7 +4079,7 @@
             dirInput.value = state.composerSpaceRef || (state.spaceContext && state.spaceContext.dirRel) || ''
           }
         }
-        renderTriggerControls()
+        renderComposerExtras()
       })
     })
     document.getElementById('btnTrigUseCurDir').addEventListener('click', async () => {
@@ -2812,8 +4108,9 @@
       await refresh(false)
       notify('哨兵已唤醒并跃升至「今天」', 'success')
     })
-    document.getElementById('btnBindSpace').addEventListener('click', async () => {
+    const bindCurrentSpace = async () => {
       const ctx = await rpc('workspace.getContext', {}).catch(() => null)
+      if (ctx) state.spaceContext = ctx
       const target = (ctx && (ctx.activeFileRel || ctx.dirRel)) || ''
       if (!target) {
         notify('当前文件空间处于根目录，请先打开某个项目目录或文件', 'info')
@@ -2822,8 +4119,23 @@
       state.composerSpaceRef = target
       state.composerSpaceMountId = (ctx && ctx.mountId) || ''
       renderComposerExtras()
+    }
+    document.getElementById('btnBindSpace').addEventListener('click', async () => {
+      if (state.composerSpaceRef) {
+        rpc('workspace.openSpaceRef', {
+          relPath: state.composerSpaceRef,
+          mountId: state.composerSpaceMountId
+        }).catch(() => {})
+        return
+      }
+      await bindCurrentSpace()
     })
-    document.getElementById('btnClearSpace').addEventListener('click', () => {
+    document.getElementById('btnSwapSpace').addEventListener('click', async (e) => {
+      e.stopPropagation()
+      await bindCurrentSpace()
+    })
+    document.getElementById('btnClearSpace').addEventListener('click', (e) => {
+      e.stopPropagation()
       state.composerSpaceRef = ''
       state.composerSpaceMountId = ''
       renderComposerExtras()
@@ -2868,28 +4180,6 @@
       }
     })
 
-    document.querySelectorAll('[data-date-preset]').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation()
-        closeAllPickers()
-        const p = btn.getAttribute('data-date-preset')
-        const target =
-          p === 'today' ? state.today : p === 'tomorrow' ? addDays(state.today, 1) : state.weekEnd
-        state.composerDate = state.composerDate === target ? '' : target
-        if (state.composerDate) state.composerBucket = ''
-        renderDateControls()
-      })
-    })
-    document.querySelectorAll('[data-horizon-preset]').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation()
-        closeAllPickers()
-        const h = btn.getAttribute('data-horizon-preset') || ''
-        state.composerDate = ''
-        state.composerBucket = state.composerBucket === h ? 'later' : h
-        renderDateControls()
-      })
-    })
     document.getElementById('btnPickDate').addEventListener('click', (e) => {
       e.stopPropagation()
       openPicker('date')
@@ -2897,6 +4187,10 @@
     document.getElementById('btnPickTime').addEventListener('click', (e) => {
       e.stopPropagation()
       openPicker('time')
+    })
+    document.getElementById('btnPickPriority').addEventListener('click', (e) => {
+      e.stopPropagation()
+      openPicker('priority')
     })
     document.getElementById('btnPickList').addEventListener('click', (e) => {
       e.stopPropagation()
@@ -2909,6 +4203,8 @@
       closeAllPickers()
       renderDateControls()
       renderTimeControls()
+      renderPriorityControl()
+      renderListControl()
     })
 
     document.getElementById('btnCompleted').addEventListener('click', async () => {
@@ -3294,6 +4590,8 @@
           closeAllPickers()
           renderDateControls()
           renderTimeControls()
+          renderPriorityControl()
+          renderListControl()
         } else if (document.getElementById('listPopover').style.display !== 'none') {
           document.getElementById('listPopover').style.display = 'none'
         } else if (state.composerOpen) {
