@@ -26,8 +26,9 @@ import { handleThingsCapture } from './capture.js'
 import {
   computeNextOccurrence,
   describeRRule,
-  isLegacyAgentRRule,
-  normalizeRRule
+  formatSchedulePreview,
+  normalizeRRule,
+  toHostScheduleRrule
 } from './recurrence.js'
 
 const prism = globalThis.prism
@@ -456,12 +457,17 @@ async function syncItemSchedule(item, now = new Date()) {
     item.scheduleId = null
   }
   try {
-    const useNativeRrule = isLegacyAgentRRule(item.rrule)
+    let timeHHMM = '09:00'
+    if (item.remindAt) {
+      const rd = new Date(item.remindAt)
+      if (!Number.isNaN(rd.getTime())) timeHHMM = `${pad2(rd.getHours())}:${pad2(rd.getMinutes())}`
+    }
+    const hostRrule = toHostScheduleRrule(item.rrule, timeHHMM, item.dueDate || item.startDate || '')
     const res = await prism.schedules.create({
       title: `[Things] ${item.title}`,
       prompt: buildAgentSchedulePrompt(item),
       mode: 'run',
-      ...(useNativeRrule ? { rrule: item.rrule } : { runAt: computeScheduleRunAt(item, now) }),
+      ...(hostRrule ? { rrule: hostRrule } : { runAt: computeScheduleRunAt(item, now) }),
       ...(item.spaceMountId ? { mountId: item.spaceMountId } : {}),
       ...(item.spaceRef ? { relPaths: [item.spaceRef] } : {})
     })
@@ -1006,6 +1012,26 @@ prism.tools.handle('thingsQuery', async (args = {}) => {
 
   const uiPrefs = await loadUiPrefs()
 
+  let standaloneScheduleCount = 0
+  try {
+    if (prism.schedules && prism.schedules.list) {
+      const sRes = await prism.schedules.list({ scope: 'all' }).catch(() => null)
+      const allScheds = sRes && sRes.ok && Array.isArray(sRes.schedules) ? sRes.schedules : []
+      const ownedIds = new Set()
+      for (const it of data.items || []) {
+        if (it.scheduleId) ownedIds.add(it.scheduleId)
+        if (it.trigger && it.trigger.triggerScheduleId) ownedIds.add(it.trigger.triggerScheduleId)
+      }
+      standaloneScheduleCount = allScheds.filter((s) => !ownedIds.has(s.id) && (s.enabled || s.kind === 'recurring')).length
+    }
+  } catch {
+    /* ignore */
+  }
+  const automationCount =
+    activeItems.filter((i) => i.assignee === 'agent').length +
+    activeItems.filter((i) => i.trigger && i.trigger.kind).length +
+    standaloneScheduleCount
+
   return {
     today: todayDateStr(now),
     weekEnd: endOfThisWeekStr(now),
@@ -1014,7 +1040,7 @@ prism.tools.handle('thingsQuery', async (args = {}) => {
     yearEnd: endOfThisYearStr(now),
     storageKind,
     uiPrefs,
-    counts,
+    counts: { ...counts, automations: automationCount, standaloneSchedules: standaloneScheduleCount },
     lists: data.lists,
     items: filtered,
     calendarEvents,
@@ -1106,6 +1132,207 @@ prism.tools.handle('thingsMutate', async (args = {}) => {
   if (action === 'savePrefs') {
     const uiPrefs = await saveUiPrefs(args.visibleColumns)
     return { ok: true, action: 'prefsSaved', uiPrefs }
+  }
+
+  if (action === 'listAutomations') {
+    const schedRes = prism.schedules?.list
+      ? await prism.schedules.list({ scope: 'all' }).catch(() => ({ ok: false, schedules: [] }))
+      : { ok: false, schedules: [] }
+    const hostScheds = schedRes && schedRes.ok && Array.isArray(schedRes.schedules) ? schedRes.schedules : []
+    const hostById = new Map(hostScheds.map((s) => [s.id, s]))
+    const linkedSchedIds = new Set()
+    const automations = []
+
+    for (const it of data.items || []) {
+      if (it.completed) continue
+      if (it.trigger && it.trigger.triggerScheduleId) linkedSchedIds.add(it.trigger.triggerScheduleId)
+      if (it.assignee === 'agent') {
+        if (it.scheduleId) linkedSchedIds.add(it.scheduleId)
+        const hs = it.scheduleId ? hostById.get(it.scheduleId) : null
+        let timeHHMM = '09:00'
+        if (it.remindAt) {
+          const rd = new Date(it.remindAt)
+          if (!Number.isNaN(rd.getTime())) timeHHMM = `${pad2(rd.getHours())}:${pad2(rd.getMinutes())}`
+        }
+        automations.push({
+          kind: 'things-agent',
+          itemId: it.id,
+          scheduleId: it.scheduleId || null,
+          title: it.title,
+          prompt: it.agentPrompt || it.notes || '',
+          rrule: it.rrule || (hs && hs.rrule) || '',
+          preview: formatSchedulePreview(it.rrule || (hs && hs.rrule) || '', timeHHMM, it.dueDate || ''),
+          enabled: hs ? Boolean(hs.enabled) : Boolean(it.scheduleId),
+          running: Boolean(hs && hs.running),
+          nextRunAt: hs ? hs.nextRunAt : null,
+          lastRunAt: hs ? hs.lastRunAt : null,
+          lastError: hs ? hs.lastError || null : null,
+          runCount: hs && Array.isArray(hs.runHistory) ? hs.runHistory.length : 0,
+          runHistory: hs && Array.isArray(hs.runHistory) ? hs.runHistory : [],
+          spaceRef: it.spaceRef || '',
+          agentStatus: it.agentStatus || 'idle'
+        })
+      }
+      if (it.trigger && it.trigger.kind) {
+        const hs = it.trigger.triggerScheduleId ? hostById.get(it.trigger.triggerScheduleId) : null
+        automations.push({
+          kind: 'things-sentinel',
+          itemId: it.id,
+          scheduleId: it.trigger.triggerScheduleId || null,
+          title: it.title,
+          prompt: it.trigger.condition || '',
+          triggerKind: it.trigger.kind,
+          triggerStatus: it.trigger.status || 'watching',
+          preview:
+            it.trigger.kind === 'file'
+              ? `文件落地 · ${it.trigger.relDir || '主空间'}`
+              : it.trigger.kind === 'space'
+                ? `进入目录 · ${it.trigger.relDir || it.spaceRef || '主空间'}`
+                : `盯住网页 · ${it.trigger.interval || 'every:6h'}`,
+          enabled: it.trigger.status !== 'paused',
+          running: Boolean(hs && hs.running),
+          nextRunAt: hs ? hs.nextRunAt : null,
+          lastRunAt: it.trigger.lastCheckedAt ? Date.parse(it.trigger.lastCheckedAt) : hs ? hs.lastRunAt : null,
+          lastError: hs ? hs.lastError || null : null,
+          runCount: hs && Array.isArray(hs.runHistory) ? hs.runHistory.length : 0,
+          runHistory: hs && Array.isArray(hs.runHistory) ? hs.runHistory : [],
+          spaceRef: it.spaceRef || it.trigger.relDir || ''
+        })
+      }
+    }
+
+    for (const hs of hostScheds) {
+      if (linkedSchedIds.has(hs.id)) continue
+      if (!hs.enabled && hs.kind === 'once' && (!hs.runHistory || hs.runHistory.length === 0)) continue
+      automations.push({
+        kind: 'inbox-schedule',
+        itemId: null,
+        scheduleId: hs.id,
+        title: hs.title,
+        prompt: hs.prompt || '',
+        mode: hs.mode || 'remind',
+        rrule: hs.rrule || '',
+        preview: hs.rrule
+          ? formatSchedulePreview(hs.rrule)
+          : hs.nextRunAt
+            ? `单次 · ${formatDateLocal(new Date(hs.nextRunAt))} ${pad2(new Date(hs.nextRunAt).getHours())}:${pad2(new Date(hs.nextRunAt).getMinutes())}`
+            : '一次性预约',
+        enabled: Boolean(hs.enabled),
+        running: Boolean(hs.running),
+        nextRunAt: hs.nextRunAt || null,
+        lastRunAt: hs.lastRunAt || null,
+        lastError: hs.lastError || null,
+        runCount: Array.isArray(hs.runHistory) ? hs.runHistory.length : 0,
+        runHistory: Array.isArray(hs.runHistory) ? hs.runHistory : [],
+        spaceRef: Array.isArray(hs.relPaths) && hs.relPaths[0] ? hs.relPaths[0] : ''
+      })
+    }
+
+    return {
+      ok: true,
+      automations,
+      stats: {
+        total: automations.length,
+        active: automations.filter((a) => a.enabled).length,
+        running: automations.filter((a) => a.running).length,
+        sentinels: automations.filter((a) => a.kind === 'things-sentinel').length,
+        inboxOnly: automations.filter((a) => a.kind === 'inbox-schedule').length
+      }
+    }
+  }
+
+  if (action === 'runScheduleNow') {
+    if (!prism.schedules?.runNow) return { ok: false, error: '当前 Prism Studio 版本暂不支持立即运行，请先重启更新' }
+    let scheduleId = typeof args.scheduleId === 'string' ? args.scheduleId.trim() : ''
+    let targetItem = null
+    if (!scheduleId && typeof args.id === 'string' && args.id.trim()) {
+      targetItem = data.items.find((x) => x.id === args.id.trim()) || null
+      if (!targetItem) throw new Error('未找到对应待办')
+      if (!targetItem.scheduleId && targetItem.assignee === 'agent') {
+        await syncItemSchedule(targetItem, now)
+        await saveData(data)
+      }
+      scheduleId = targetItem.scheduleId || ''
+    }
+    if (!scheduleId) return { ok: false, error: '该待办尚未排程，请先保存或选择执行时间' }
+    const res = await prism.schedules.runNow(scheduleId, { allowShared: true })
+    return res && typeof res === 'object' ? res : { ok: false, error: '立即运行失败' }
+  }
+
+  if (action === 'scheduleHistory') {
+    if (!prism.schedules?.history) return { ok: true, runs: [], running: false }
+    let scheduleId = typeof args.scheduleId === 'string' ? args.scheduleId.trim() : ''
+    if (!scheduleId && typeof args.id === 'string' && args.id.trim()) {
+      const targetItem = data.items.find((x) => x.id === args.id.trim())
+      scheduleId = (targetItem && (targetItem.scheduleId || (targetItem.trigger && targetItem.trigger.triggerScheduleId))) || ''
+    }
+    if (!scheduleId) return { ok: true, runs: [], running: false, schedule: null }
+    return await prism.schedules.history(scheduleId, { allowShared: true })
+  }
+
+  if (action === 'toggleSchedule') {
+    let scheduleId = typeof args.scheduleId === 'string' ? args.scheduleId.trim() : ''
+    if (!scheduleId && typeof args.id === 'string' && args.id.trim()) {
+      const targetItem = data.items.find((x) => x.id === args.id.trim())
+      scheduleId = (targetItem && targetItem.scheduleId) || ''
+    }
+    if (!scheduleId) return { ok: false, error: '该待办尚未排程' }
+    const enable = args.enabled === true
+    const res = enable
+      ? await prism.schedules.resume(scheduleId, { allowShared: true })
+      : await prism.schedules.pause(scheduleId, { allowShared: true })
+    return res && typeof res === 'object' ? res : { ok: false, error: '切换状态失败' }
+  }
+
+  if (action === 'removeStandaloneSchedule') {
+    const scheduleId = typeof args.scheduleId === 'string' ? args.scheduleId.trim() : ''
+    if (!scheduleId) throw new Error('缺少 scheduleId')
+    return await prism.schedules.remove(scheduleId, { allowShared: true })
+  }
+
+  if (action === 'adoptScheduleToThings') {
+    const scheduleId = typeof args.scheduleId === 'string' ? args.scheduleId.trim() : ''
+    if (!scheduleId) throw new Error('缺少 scheduleId')
+    const existing = data.items.find((x) => x.scheduleId === scheduleId)
+    if (existing) return { ok: true, item: enrichItem(existing, listById, now), adopted: false }
+    const schedRes = await prism.schedules.list({ scope: 'all' }).catch(() => null)
+    const found = schedRes && schedRes.ok && Array.isArray(schedRes.schedules)
+      ? schedRes.schedules.find((s) => s.id === scheduleId)
+      : null
+    if (!found) throw new Error('未找到对应的收件箱定时计划')
+    const nextDt = found.nextRunAt ? new Date(found.nextRunAt) : now
+    const stamp = new Date().toISOString()
+    const created = {
+      id: uid('th'),
+      title: String(found.title || '定时任务').replace(/^\[Things\]\s*/i, ''),
+      notes: '',
+      startDate: null,
+      dueDate: formatDateLocal(nextDt),
+      remindAt: nextDt.toISOString(),
+      endTime: null,
+      manualBucket: null,
+      listId: null,
+      completed: false,
+      completedAt: null,
+      priority: 0,
+      subtasks: [],
+      assignee: 'agent',
+      agentPrompt: found.prompt || '',
+      agentStatus: found.enabled ? 'scheduled' : 'idle',
+      rrule: found.rrule || null,
+      repeatMode: 'schedule',
+      scheduleId: found.id,
+      timeBlockMinutes: 0,
+      timeBlockStart: null,
+      calendarEventId: null,
+      ...(Array.isArray(found.relPaths) && found.relPaths[0] ? { spaceRef: found.relPaths[0] } : {}),
+      ...(found.mountId ? { spaceMountId: found.mountId } : {}),
+      createdAt: stamp,
+      updatedAt: stamp
+    }
+    data.items.unshift(created)
+    await saveData(data)
+    return { ok: true, item: enrichItem(created, listById, now), adopted: true }
   }
 
   if (action === 'create') {

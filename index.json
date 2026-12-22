@@ -1,6 +1,6 @@
 {
   "indexVersion": 1,
-  "generatedAt": "2026-12-22T03:28:49.681Z",
+  "generatedAt": "2026-12-22T03:56:45.565Z",
   "extensions": [
     {
       "name": "batch-compress-kit",
@@ -24,9 +24,9 @@
     },
     {
       "name": "prism-things",
-      "version": "1.4.0",
+      "version": "1.5.0",
       "displayName": "提醒事项 (Things)",
-      "description": "多栏时间地平线（含日期时间段/统一时段/扁平子任务/优先级/全量 RFC 5545 重复与完成顺延）+ 事件驱动哨兵 + 多模态捕获：主空间双向 Markdown/Bases/ICS 镜像、Apple 提醒与日历双向同步、CalDAV 与 Agent 协同。",
+      "description": "多栏时间地平线（日期段/时段/子任务/优先级/全量重复）+ 统一自动化中心（立即运行/历次记录/自然语言调度预览/收件箱计划统一管理/事件哨兵）+ 双向 Markdown/Bases/ICS/Apple/CalDAV 协同。",
       "author": "Prism Studio",
       "homepage": "",
       "industry": [
@@ -55,7 +55,7 @@
       ],
       "hasUi": true,
       "subdir": "extensions/prism-things",
-      "manifestSha256": "fb68b0cc6592aa32aba5c36037b58cf649d0ba655abb0320d3f0b55d4b28cb8b"
+      "manifestSha256": "dad5030f25561ae9c233e7e2fda120592ba9d44a2ed9cd88f5f43be2d57ed391"
     }
   ]
 }

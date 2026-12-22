@@ -62,7 +62,84 @@ export function isStandardRRule(raw) {
 }
 
 export function isLegacyAgentRRule(raw) {
-  return typeof raw === 'string' && /^(?:daily@\d{2}:\d{2}|weekly:\d@\d{2}:\d{2}|every:\d+[hm])$/i.test(raw.trim())
+  return typeof raw === 'string' && /^(?:daily@\d{1,2}:\d{2}|weekly:[1-7](?:,[1-7])*@\d{1,2}:\d{2}|monthly:(?:[1-9]|[12]\d|3[01])@\d{1,2}:\d{2}|every:\d+h)$/i.test(raw.trim())
+}
+
+/** 将 Things 周期规则与时间转换为 Prism 主进程 InboxSchedule 原生 rrule（不兼容则返回 null 走单次 runAt）。 */
+export function toHostScheduleRrule(rawRrule, timeHHMM = '09:00', fallbackDateStr = '') {
+  if (typeof rawRrule !== 'string' || !rawRrule.trim()) return null
+  const s = rawRrule.trim()
+  if (isLegacyAgentRRule(s)) return s
+  const r = parseRRule(s)
+  if (!r) return null
+  const tm = /^(\d{1,2}):(\d{2})$/.exec(String(timeHHMM || '').trim())
+  const clock = tm ? `${pad2(Number(tm[1]))}:${tm[2]}` : '09:00'
+  if (r.freq === 'HOURLY') {
+    const h = Math.max(1, Math.min(24, r.interval || 1))
+    return `every:${h}h`
+  }
+  if (r.freq === 'DAILY' && r.interval === 1) {
+    return `daily@${clock}`
+  }
+  if (r.freq === 'WEEKLY' && r.interval === 1) {
+    const dayMap = { MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6, SU: 7 }
+    let days = r.byday.map((c) => dayMap[c]).filter(Boolean)
+    if (days.length === 0) {
+      const p = parseDateParts(fallbackDateStr)
+      const d = p ? makeLocalDate(p.y, p.m, p.d) : new Date()
+      const jsDay = d.getDay()
+      days = [jsDay === 0 ? 7 : jsDay]
+    }
+    return `weekly:${Array.from(new Set(days)).sort((a, b) => a - b).join(',')}@${clock}`
+  }
+  if (r.freq === 'MONTHLY' && r.interval === 1) {
+    const p = parseDateParts(fallbackDateStr)
+    const day = p ? p.d : new Date().getDate()
+    return `monthly:${Math.max(1, Math.min(31, day))}@${clock}`
+  }
+  return null
+}
+
+/** 生成 GMT+8 自然语言调度预览（供 Things 自动化设置与统一列表显示）。 */
+export function formatSchedulePreview(rawRrule, timeHHMM = '', dueDateStr = '') {
+  const offsetMin = -new Date().getTimezoneOffset()
+  const sign = offsetMin >= 0 ? '+' : '-'
+  const absH = Math.floor(Math.abs(offsetMin) / 60)
+  const tz = `GMT${sign}${absH}`
+  const s = typeof rawRrule === 'string' ? rawRrule.trim() : ''
+  const tm = /^(\d{1,2}):(\d{2})$/.exec(String(timeHHMM || '').trim())
+  const clock = tm ? `${pad2(Number(tm[1]))}:${tm[2]}` : '09:00'
+
+  if (!s) {
+    if (dueDateStr) {
+      const p = parseDateParts(dueDateStr)
+      if (p) return `单次 · ${tz} ${p.m}月${p.d}日 ${clock}`
+    }
+    return `单次 · ${tz} ${clock}`
+  }
+  const mm = /^monthly:(\d{1,2})@(\d{1,2}:\d{2})$/i.exec(s)
+  if (mm) return `${tz} 每月 ${Number(mm[1])} 号 ${mm[2]}`
+  const dm = /^daily@(\d{1,2}:\d{2})$/i.exec(s)
+  if (dm) return `${tz} 每天 ${dm[1]}`
+  const wm = /^weekly:([1-7,]+)@(\d{1,2}:\d{2})$/i.exec(s)
+  if (wm) {
+    const map = { 1: '一', 2: '二', 3: '三', 4: '四', 5: '五', 6: '六', 7: '日' }
+    const days = wm[1].split(',').map((n) => Number(n)).filter((n) => n >= 1 && n <= 7)
+    const key = days.join(',')
+    if (key === '1,2,3,4,5') return `${tz} 工作日 ${wm[2]}`
+    if (key === '6,7') return `${tz} 周末 ${wm[2]}`
+    return `${tz} 每周${days.map((d) => map[d]).join('、')} ${wm[2]}`
+  }
+  const em = /^every:(\d+)h$/i.exec(s)
+  if (em) return `${tz} 每 ${Number(em[1])} 小时`
+
+  const desc = describeRRule(s, 'schedule')
+  if (desc) {
+    const p = parseDateParts(dueDateStr)
+    if (desc === '每月' && p) return `${tz} 每月 ${p.d} 号 ${clock}`
+    return desc.includes('小时') ? `${tz} ${desc}` : `${tz} ${desc} ${clock}`
+  }
+  return `${tz} ${s}`
 }
 
 /** 解析标准 RFC 5545 RRULE 或旧版简写为结构化对象；非法返回 null。 */
@@ -75,11 +152,15 @@ export function parseRRule(raw) {
   if (/^daily@\d{2}:\d{2}$/i.test(s)) {
     return { freq: 'DAILY', interval: 1, byday: [], count: null, until: null }
   }
-  const wm = /^weekly:(\d)@\d{2}:\d{2}$/i.exec(s)
+  const wm = /^weekly:([1-7,]+)@\d{1,2}:\d{2}$/i.exec(s)
   if (wm) {
-    const idx = Number(wm[1])
-    const code = DAY_CODES[idx % 7] || 'MO'
-    return { freq: 'WEEKLY', interval: 1, byday: [code], count: null, until: null }
+    const map = { 1: 'MO', 2: 'TU', 3: 'WE', 4: 'TH', 5: 'FR', 6: 'SA', 7: 'SU' }
+    const byday = wm[1].split(',').map((n) => map[Number(n)]).filter(Boolean)
+    return { freq: 'WEEKLY', interval: 1, byday: byday.length > 0 ? byday : ['MO'], count: null, until: null }
+  }
+  const mm = /^monthly:(\d{1,2})@\d{1,2}:\d{2}$/i.exec(s)
+  if (mm) {
+    return { freq: 'MONTHLY', interval: 1, byday: [], count: null, until: null }
   }
   const em = /^every:(\d+)h$/i.exec(s)
   if (em) {

@@ -991,23 +991,199 @@
   .agent-box {
     display: flex;
     flex-direction: column;
-    gap: 7px;
+    gap: 8px;
     padding-top: 2px;
   }
-  .agent-prompt {
-    width: 100%;
-    min-height: 48px;
-    resize: none;
-    border: 1px solid var(--prism-border);
+  .agent-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .agent-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 999px;
+    background: var(--prism-panel);
+    border: 1px solid var(--prism-border-faint, var(--prism-border));
+    font-size: 11px;
+    color: var(--prism-dim);
+  }
+  .agent-status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--prism-dim);
+    opacity: 0.45;
+  }
+  .agent-status-pill.live .agent-status-dot { background: #16a34a; opacity: 1; }
+  .agent-status-pill.live { color: var(--prism-text); }
+  .agent-status-pill.running .agent-status-dot { background: var(--prism-theme); opacity: 1; }
+  .agent-status-pill.running { color: var(--prism-theme-text); }
+  .agent-status-pill.paused .agent-status-dot { background: #d97706; opacity: 1; }
+  .agent-preview-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 9px;
     border-radius: 7px;
     background: var(--prism-panel);
+    border: 1px solid var(--prism-border-faint, var(--prism-border));
+    font-size: 11.5px;
+    color: var(--prism-text);
+    font-variant-numeric: tabular-nums;
+  }
+  .agent-prompt-shell {
+    border: 1px solid var(--prism-border);
+    border-radius: 8px;
+    background: var(--prism-panel);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .agent-prompt-shell:focus-within { border-color: var(--prism-theme); }
+  .agent-prompt {
+    width: 100%;
+    min-height: 54px;
+    resize: none;
+    border: none;
+    background: transparent;
     color: var(--prism-text);
     font-size: 12px;
-    line-height: 1.45;
-    padding: 7px 9px;
+    line-height: 1.5;
+    padding: 8px 10px 6px;
     outline: none;
   }
-  .agent-prompt:focus { border-color: var(--prism-theme); }
+  .agent-prompt-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 10px;
+    border-top: 1px solid var(--prism-border-faint, var(--prism-border));
+    background: color-mix(in srgb, var(--prism-surface) 60%, transparent);
+    font-size: 11px;
+    color: var(--prism-dim);
+  }
+  .run-history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 170px;
+    overflow-y: auto;
+  }
+  .run-history-item {
+    padding: 7px 9px;
+    border-radius: 8px;
+    background: var(--prism-panel);
+    border: 1px solid var(--prism-border-faint, var(--prism-border));
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 11.5px;
+  }
+  .run-history-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .run-history-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--prism-dim);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+  .run-history-summary {
+    color: var(--prism-text);
+    line-height: 1.4;
+    word-break: break-word;
+  }
+
+  /* 统一自动化中心抽屉（聚合 Things 定时 + 事件哨兵 + 收件箱计划） */
+  .auto-center-card {
+    width: min(680px, 100%);
+    max-height: calc(100% - 28px);
+    border-radius: 14px;
+    background: var(--prism-panel);
+    border: 1px solid var(--prism-border);
+    box-shadow: var(--card-shadow);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .auto-center-filters {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--prism-border-faint, var(--prism-border));
+    flex-wrap: wrap;
+  }
+  .auto-center-body {
+    padding: 12px 16px 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+    min-height: 200px;
+  }
+  .auto-item-card {
+    padding: 11px 13px;
+    border-radius: 10px;
+    background: var(--prism-surface);
+    border: 1px solid var(--prism-border-faint, var(--prism-border));
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .auto-item-card.highlight {
+    border-color: var(--prism-theme);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--prism-theme) 25%, transparent);
+  }
+  .auto-item-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .auto-item-title-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .auto-item-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--prism-text);
+  }
+  .auto-item-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .auto-item-sub {
+    font-size: 11.5px;
+    color: var(--prism-dim);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-variant-numeric: tabular-nums;
+  }
 
   .chip-btn {
     height: 26px;
@@ -1705,6 +1881,10 @@
       <button class="icon-btn" id="btnTopNew" title="新建提醒 (N)" aria-label="新建提醒">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M12 5v14M5 12h14"/></svg>
       </button>
+      <button class="sync-pill" id="btnOpenAutomations" title="统一自动化中心（Things 定时执行、事件哨兵与收件箱计划）">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg>
+        <span id="automationsBtnText">自动化</span>
+      </button>
       <button class="sync-pill" id="btnFilterSentinels" title="仅显示事件哨兵（文件/网页/空间唤醒）" style="display:none">
         <span class="radar-dot" style="width:6px;height:6px"></span>
         <span id="sentinelFilterText">哨兵</span>
@@ -1832,15 +2012,54 @@
           </div>
         </div>
         <div class="agent-box" id="agentBox" style="display:none">
-          <textarea class="agent-prompt" id="fAgentPrompt" placeholder="告诉 Prism 到点要做什么（如：汇总关联目录本周产出草拟周报，结果写回备注）"></textarea>
-          <div class="auto-field">
-            <span class="auto-field-label" style="font-size:11.5px">重复</span>
-            <select class="meta-select" id="fRrule">
-              <option value="">单次（按日期/提醒时间）</option>
-              <option value="daily@09:00">每天 09:00</option>
-              <option value="weekly:1@09:00">每周一 09:00</option>
-              <option value="weekly:5@17:00">每周五 17:00</option>
-            </select>
+          <div class="agent-head">
+            <div style="display:flex;align-items:center;gap:6px">
+              <div class="seg-group" id="agentTabGroup">
+                <button type="button" class="seg-btn active" data-agent-tab="settings">设置</button>
+                <button type="button" class="seg-btn" data-agent-tab="history" id="btnAgentHistoryTab">历史</button>
+              </div>
+              <span class="agent-status-pill" id="agentStatusPill">
+                <span class="agent-status-dot"></span>
+                <span id="agentStatusText">保存后排程</span>
+              </span>
+            </div>
+            <div style="display:flex;align-items:center;gap:4px">
+              <button type="button" class="chip-btn" id="btnAgentTogglePause" style="height:24px;padding:0 7px;font-size:11.5px;display:none">暂停</button>
+              <button type="button" class="chip-btn" id="btnAgentRunNow" style="height:24px;padding:0 8px;font-size:11.5px" title="立即在后台运行一次此指令">▶ 立即运行</button>
+            </div>
+          </div>
+
+          <div id="agentSettingsView" style="display:flex;flex-direction:column;gap:7px">
+            <div class="auto-field">
+              <span class="auto-field-label" style="font-size:11.5px">调度</span>
+              <select class="meta-select" id="fRrule" style="flex:1;max-width:210px">
+                <option value="">跟随上方日期 / 单次执行</option>
+                <option value="daily@09:00">每天 09:00</option>
+                <option value="weekly:1,2,3,4,5@09:00">工作日 09:00</option>
+                <option value="weekly:1@09:00">每周一 09:00</option>
+                <option value="weekly:5@17:00">每周五 17:00</option>
+                <option value="monthly:1@09:00">每月 1 号 09:00</option>
+                <option value="monthly:15@09:00">每月 15 号 09:00</option>
+                <option value="every:6h">每 6 小时</option>
+              </select>
+            </div>
+            <div class="agent-preview-bar">
+              <span id="agentSchedulePreview">单次 · GMT+8 09:00</span>
+              <span id="agentNextRunHint" style="color:var(--prism-dim);font-size:11px"></span>
+            </div>
+            <div class="agent-prompt-shell">
+              <textarea class="agent-prompt" id="fAgentPrompt" placeholder="告诉 Prism 到点要做什么（如：加载某 skill 执行巡检，或汇总关联目录产出草拟周报，结果写回备注）"></textarea>
+              <div class="agent-prompt-foot">
+                <span id="agentEnvSpace" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📁 主空间</span>
+                <span>后台自动运行</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="agentHistoryView" style="display:none">
+            <div class="run-history-list" id="agentHistoryList">
+              <div style="font-size:11.5px;color:var(--prism-dim);padding:10px 4px;text-align:center">暂无运行历史，可点击右上角「立即运行」试跑一次</div>
+            </div>
           </div>
         </div>
 
@@ -1923,6 +2142,38 @@
     <div class="drop-lens-title">松手即拆解为待办</div>
     <div class="drop-lens-sub">支持截图、发票/海报、语音文本、PDF、链接或本地文件 · 原件自动归档至 Things/drops/</div>
     <div class="drop-lens-targets" id="dropLensTargets"></div>
+  </div>
+
+  <div class="receipt-backdrop" id="automationsOverlay">
+    <div class="auto-center-card">
+      <div class="receipt-head">
+        <div class="receipt-source">
+          <div>
+            <div class="receipt-title">统一自动化中心</div>
+            <div class="receipt-sub" id="autoCenterSub">聚合 Things 定时执行、事件哨兵与收件箱计划</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <button type="button" class="chip-btn" id="btnAutoCenterNew">+ 新建定时任务</button>
+          <button type="button" class="icon-btn" id="btnAutoCenterRefresh" title="刷新状态">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="btnAutoCenterClose" title="关闭">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="auto-center-filters">
+        <div class="seg-group" id="autoFilterGroup">
+          <button type="button" class="seg-btn active" data-auto-filter="all">全部</button>
+          <button type="button" class="seg-btn" data-auto-filter="things-agent">Things 定时</button>
+          <button type="button" class="seg-btn" data-auto-filter="things-sentinel">事件哨兵</button>
+          <button type="button" class="seg-btn" data-auto-filter="inbox-schedule">收件箱计划</button>
+        </div>
+        <span id="autoCenterStats" style="font-size:11.5px;color:var(--prism-dim)"></span>
+      </div>
+      <div class="auto-center-body" id="autoCenterBody"></div>
+    </div>
   </div>
 
   <div class="receipt-backdrop" id="captureReceipt">
@@ -2040,6 +2291,15 @@
     composerTriggerOnce: true,
     composerTriggerAgentFollow: false,
     composerAutoExpanded: false,
+    composerAgentTab: 'settings',
+    composerScheduleMeta: null,
+    composerRunHistory: [],
+    composerRunBusy: false,
+    automationsOpen: false,
+    automationsFilter: 'all',
+    automationsList: [],
+    automationsHighlightScheduleId: '',
+    expandedAutoHistoryKey: '',
     pickerCalYear: new Date().getFullYear(),
     pickerCalMonth: new Date().getMonth(),
     datePopView: 'calendar',
@@ -2112,6 +2372,15 @@
       } else {
         render()
       }
+      return
+    }
+    if (msg.type === 'event' && msg.event === 'things:openAutomations') {
+      void openAutomationsCenter('')
+      return
+    }
+    if (msg.type === 'event' && msg.event === 'things:editSchedule') {
+      const sid = msg.payload && typeof msg.payload.scheduleId === 'string' ? msg.payload.scheduleId : ''
+      void handleOpenScheduleFromHost(sid)
       return
     }
     if (msg.type === 'res' && msg.reqId && pending.has(msg.reqId)) {
@@ -2593,6 +2862,14 @@
     renderSpaceWakeBanner()
     const sentinelBtn = document.getElementById('btnFilterSentinels')
     const sentinelCount = (state.items || []).filter((i) => !i.completed && i.trigger && i.trigger.kind).length
+    const autoBtn = document.getElementById('btnOpenAutomations')
+    const autoCount =
+      (state.counts && typeof state.counts.automations === 'number'
+        ? state.counts.automations
+        : (state.items || []).filter((i) => !i.completed && (i.assignee === 'agent' || (i.trigger && i.trigger.kind))).length)
+    document.getElementById('automationsBtnText').textContent = autoCount > 0 ? `自动化 ${autoCount}` : '自动化'
+    autoBtn.style.background = state.automationsOpen ? 'var(--prism-theme-soft)' : 'transparent'
+    autoBtn.style.color = state.automationsOpen ? 'var(--prism-theme-text)' : 'var(--prism-dim)'
     if (sentinelCount > 0 || state.filterSentinels) {
       sentinelBtn.style.display = 'inline-flex'
       sentinelBtn.style.background = state.filterSentinels ? 'var(--prism-theme-soft)' : 'transparent'
@@ -3014,6 +3291,7 @@
     document.getElementById('btnClearDate').style.display = hasValue ? 'inline-flex' : 'none'
     grp.classList.toggle('is-accent', hasValue)
     grp.classList.toggle('is-open', state.activePicker === 'date')
+    if (state.composerAssignee === 'agent') renderAgentScheduleUi()
   }
 
   function renderTimeControls() {
@@ -3031,6 +3309,7 @@
     document.getElementById('btnClearTime').style.display = hasValue ? 'inline-flex' : 'none'
     grp.classList.toggle('is-accent', hasValue)
     grp.classList.toggle('is-open', state.activePicker === 'time')
+    if (state.composerAssignee === 'agent') renderAgentScheduleUi()
   }
 
   function renderPriorityControl() {
@@ -3648,6 +3927,340 @@
     renderListControl()
   }
 
+  function fmtRunTimestamp(ts) {
+    if (!ts) return ''
+    const d = new Date(ts)
+    if (Number.isNaN(d.getTime())) return ''
+    return `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  }
+
+  function fmtDurationMs(ms) {
+    if (!Number.isFinite(ms) || ms < 0) return ''
+    if (ms < 1000) return `${Math.max(1, Math.round(ms))}ms`
+    return `${(ms / 1000).toFixed(1)}s`
+  }
+
+  function formatUiSchedulePreview(rawRrule, timeHHMM = '', dueDateStr = '') {
+    const offsetMin = -new Date().getTimezoneOffset()
+    const sign = offsetMin >= 0 ? '+' : '-'
+    const tz = `GMT${sign}${Math.floor(Math.abs(offsetMin) / 60)}`
+    const s = String(rawRrule || '').trim()
+    const clock = /^(\d{1,2}):(\d{2})$/.test(String(timeHHMM || '').trim()) ? timeHHMM.trim() : '09:00'
+    if (!s) {
+      if (dueDateStr) {
+        const p = dueDateStr.split('-').map(Number)
+        if (p.length === 3) return `单次 · ${tz} ${p[1]}月${p[2]}日 ${clock}`
+      }
+      return `单次 · ${tz} ${clock}`
+    }
+    const mm = /^monthly:(\d{1,2})@(\d{1,2}:\d{2})$/i.exec(s)
+    if (mm) return `${tz} 每月 ${Number(mm[1])} 号 ${mm[2]}`
+    const dm = /^daily@(\d{1,2}:\d{2})$/i.exec(s)
+    if (dm) return `${tz} 每天 ${dm[1]}`
+    const wm = /^weekly:([1-7,]+)@(\d{1,2}:\d{2})$/i.exec(s)
+    if (wm) {
+      const map = { 1: '一', 2: '二', 3: '三', 4: '四', 5: '五', 6: '六', 7: '日' }
+      const days = wm[1].split(',').map(Number).filter((n) => n >= 1 && n <= 7)
+      if (days.join(',') === '1,2,3,4,5') return `${tz} 工作日 ${wm[2]}`
+      if (days.join(',') === '6,7') return `${tz} 周末 ${wm[2]}`
+      return `${tz} 每周${days.map((d) => map[d]).join('、')} ${wm[2]}`
+    }
+    const em = /^every:(\d+)h$/i.exec(s)
+    if (em) return `${tz} 每 ${Number(em[1])} 小时`
+    const desc = describeUiRRule(s, 'schedule')
+    if (desc) {
+      if (desc === '每月' && dueDateStr) {
+        const p = dueDateStr.split('-').map(Number)
+        if (p.length === 3) return `${tz} 每月 ${p[2]} 号 ${clock}`
+      }
+      return desc.includes('小时') ? `${tz} ${desc}` : `${tz} ${desc} ${clock}`
+    }
+    return `${tz} ${s}`
+  }
+
+  function renderRunHistoryRows(runs, emptyText) {
+    if (!Array.isArray(runs) || runs.length === 0) {
+      return `<div style="font-size:11.5px;color:var(--prism-dim);padding:10px 4px;text-align:center">${esc(emptyText)}</div>`
+    }
+    return runs
+      .map((r) => {
+        const dur = r.startedAt && r.finishedAt ? fmtDurationMs(r.finishedAt - r.startedAt) : ''
+        const dotColor = r.ok ? '#16a34a' : '#dc2626'
+        const trigText = r.trigger === 'manual' ? '手动' : '定时'
+        return `
+          <div class="run-history-item">
+            <div class="run-history-top">
+              <span class="run-history-meta">
+                <span style="width:6px;height:6px;border-radius:999px;background:${dotColor};display:inline-block"></span>
+                <span>${esc(fmtRunTimestamp(r.finishedAt || r.startedAt))}</span>
+                <span>${trigText}</span>
+                ${dur ? `<span>${esc(dur)}</span>` : ''}
+              </span>
+              ${r.sessionId ? `<button type="button" class="chip-btn" style="height:20px;padding:0 6px;font-size:11px" data-open-run-session="${esc(r.sessionId)}">查看对话</button>` : ''}
+            </div>
+            <div class="run-history-summary">${esc(r.error || r.summary || (r.ok ? '执行成功' : '执行失败'))}</div>
+          </div>
+        `
+      })
+      .join('')
+  }
+
+  function bindOpenRunSessionButtons(container) {
+    container.querySelectorAll('[data-open-run-session]').forEach((b) => {
+      b.addEventListener('click', (e) => {
+        e.stopPropagation()
+        const sid = b.getAttribute('data-open-run-session')
+        if (sid) rpc('workspace.openSession', { sessionId: sid }).catch((err) => notify(err.message || '打开对话失败', 'error'))
+      })
+    })
+  }
+
+  function renderAgentScheduleUi() {
+    const isAgent = state.composerAssignee === 'agent'
+    document.getElementById('agentBox').style.display = isAgent ? 'flex' : 'none'
+    if (!isAgent) return
+
+    const tab = state.composerAgentTab === 'history' ? 'history' : 'settings'
+    document.querySelectorAll('[data-agent-tab]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-agent-tab') === tab)
+    })
+    const histCount = Array.isArray(state.composerRunHistory) ? state.composerRunHistory.length : 0
+    document.getElementById('btnAgentHistoryTab').textContent = histCount > 0 ? `历史 (${histCount})` : '历史'
+    document.getElementById('agentSettingsView').style.display = tab === 'settings' ? 'flex' : 'none'
+    document.getElementById('agentHistoryView').style.display = tab === 'history' ? 'block' : 'none'
+
+    const selectRrule = document.getElementById('fRrule').value || ''
+    const effectiveRrule = selectRrule || state.composerRrule || ''
+    document.getElementById('agentSchedulePreview').textContent = formatUiSchedulePreview(
+      effectiveRrule,
+      state.composerTime || '09:00',
+      state.composerDate || state.composerStartDate || ''
+    )
+
+    const meta = state.composerScheduleMeta
+    const pill = document.getElementById('agentStatusPill')
+    const txt = document.getElementById('agentStatusText')
+    const pauseBtn = document.getElementById('btnAgentTogglePause')
+    const runBtn = document.getElementById('btnAgentRunNow')
+    const nextHint = document.getElementById('agentNextRunHint')
+    pill.classList.remove('live', 'running', 'paused')
+
+    if (state.composerRunBusy || (meta && meta.running)) {
+      pill.classList.add('running')
+      txt.textContent = '执行中…'
+    } else if (meta && meta.schedule) {
+      if (meta.schedule.enabled) {
+        pill.classList.add('live')
+        txt.textContent = '运行中'
+      } else {
+        pill.classList.add('paused')
+        txt.textContent = '已暂停'
+      }
+    } else {
+      txt.textContent = state.editingId ? '待排程' : '保存后排程'
+    }
+
+    if (meta && meta.schedule && meta.schedule.nextRunAt && meta.schedule.enabled) {
+      nextHint.textContent = `下次 ${fmtRunTimestamp(meta.schedule.nextRunAt)}`
+    } else if (meta && meta.schedule && meta.schedule.lastError) {
+      nextHint.textContent = '上次失败'
+    } else {
+      nextHint.textContent = ''
+    }
+
+    if (meta && meta.schedule) {
+      pauseBtn.style.display = 'inline-flex'
+      pauseBtn.textContent = meta.schedule.enabled ? '暂停' : '恢复'
+    } else {
+      pauseBtn.style.display = 'none'
+    }
+    runBtn.disabled = state.composerRunBusy || !state.editingId
+    runBtn.textContent = state.composerRunBusy ? '运行中…' : '▶ 立即运行'
+    runBtn.title = state.editingId ? '立即在后台运行一次此指令' : '请先创建保存后再立即运行'
+
+    const spaceLabel = state.composerSpaceRef ? state.composerSpaceRef.split('/').pop() || state.composerSpaceRef : '主空间'
+    document.getElementById('agentEnvSpace').textContent = `📁 ${spaceLabel}`
+
+    if (tab === 'history') {
+      const listEl = document.getElementById('agentHistoryList')
+      listEl.innerHTML = renderRunHistoryRows(state.composerRunHistory, '暂无运行历史，可点击右上角「立即运行」试跑一次')
+      bindOpenRunSessionButtons(listEl)
+    }
+  }
+
+  async function loadComposerScheduleHistory() {
+    if (!state.editingId) {
+      state.composerScheduleMeta = null
+      state.composerRunHistory = []
+      renderAgentScheduleUi()
+      return
+    }
+    try {
+      const res = await invoke('thingsMutate', { action: 'scheduleHistory', id: state.editingId })
+      state.composerScheduleMeta = res && res.ok ? { running: Boolean(res.running), schedule: res.schedule || null } : null
+      state.composerRunHistory = res && res.ok && Array.isArray(res.runs) ? res.runs : []
+    } catch {
+      state.composerScheduleMeta = null
+      state.composerRunHistory = []
+    }
+    renderAgentScheduleUi()
+  }
+
+  async function openAutomationsCenter(highlightScheduleId = '') {
+    closeAllPickers()
+    state.automationsOpen = true
+    state.automationsHighlightScheduleId = highlightScheduleId || ''
+    document.getElementById('automationsOverlay').style.display = 'flex'
+    render()
+    await refreshAutomationsCenter()
+  }
+
+  function closeAutomationsCenter() {
+    state.automationsOpen = false
+    state.automationsHighlightScheduleId = ''
+    document.getElementById('automationsOverlay').style.display = 'none'
+    render()
+  }
+
+  async function refreshAutomationsCenter() {
+    const body = document.getElementById('autoCenterBody')
+    body.innerHTML = '<div class="empty" style="padding:28px 0">加载自动化列表…</div>'
+    try {
+      const res = await invoke('thingsMutate', { action: 'listAutomations' })
+      state.automationsList = res && res.ok && Array.isArray(res.automations) ? res.automations : []
+      const st = (res && res.stats) || { total: state.automationsList.length, active: 0 }
+      document.getElementById('autoCenterStats').textContent = `共 ${st.total || 0} 项 · 运行中 ${st.active || 0} 项`
+    } catch (err) {
+      state.automationsList = []
+      body.innerHTML = `<div class="empty" style="padding:24px 0">${esc(err.message || '加载失败')}</div>`
+      return
+    }
+    renderAutomationsCenter()
+  }
+
+  function renderAutomationsCenter() {
+    const filter = state.automationsFilter || 'all'
+    document.querySelectorAll('[data-auto-filter]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-auto-filter') === filter)
+    })
+    const list = (state.automationsList || []).filter((a) => filter === 'all' || a.kind === filter)
+    const body = document.getElementById('autoCenterBody')
+    if (list.length === 0) {
+      body.innerHTML = '<div class="empty" style="padding:36px 0">暂无自动化任务——点击右上角「+ 新建定时任务」或在任意待办底部展开「自动化」</div>'
+      return
+    }
+    body.innerHTML = list
+      .map((a, idx) => {
+        const key = a.scheduleId || a.itemId || String(idx)
+        const hl = state.automationsHighlightScheduleId && a.scheduleId === state.automationsHighlightScheduleId ? 'highlight' : ''
+        const kindLabel = a.kind === 'things-agent' ? 'Things 定时' : a.kind === 'things-sentinel' ? '事件哨兵' : '收件箱计划'
+        const statusCls = a.running ? 'running' : a.enabled ? 'live' : 'paused'
+        const statusTxt = a.running ? '执行中…' : a.kind === 'things-sentinel' ? (a.enabled ? '监听中' : '已暂停') : a.enabled ? '运行中' : '已暂停'
+        const histOpen = state.expandedAutoHistoryKey === key
+        return `
+          <div class="auto-item-card ${hl}" data-auto-key="${esc(key)}">
+            <div class="auto-item-head">
+              <div class="auto-item-title-row">
+                <span class="auto-item-title">${esc(a.title)}</span>
+                <span class="badge">${kindLabel}</span>
+                <span class="agent-status-pill ${statusCls}"><span class="agent-status-dot"></span>${statusTxt}</span>
+              </div>
+              <div class="auto-item-actions">
+                ${a.scheduleId || a.kind === 'things-agent' ? `<button type="button" class="chip-btn" style="height:24px;padding:0 8px;font-size:11.5px" data-auto-run="${esc(a.scheduleId || '')}" data-auto-item="${esc(a.itemId || '')}">▶ 立即运行</button>` : ''}
+                ${a.scheduleId ? `<button type="button" class="chip-btn ${histOpen ? 'active' : ''}" style="height:24px;padding:0 8px;font-size:11.5px" data-auto-hist="${esc(key)}">历史${a.runCount > 0 ? ` (${a.runCount})` : ''}</button>` : ''}
+                ${a.scheduleId && a.kind !== 'things-sentinel' ? `<button type="button" class="chip-btn" style="height:24px;padding:0 8px;font-size:11.5px" data-auto-toggle="${esc(a.scheduleId)}" data-auto-enabled="${a.enabled ? '1' : '0'}">${a.enabled ? '暂停' : '恢复'}</button>` : ''}
+                ${a.itemId ? `<button type="button" class="chip-btn" style="height:24px;padding:0 8px;font-size:11.5px" data-auto-edit-item="${esc(a.itemId)}">编辑</button>` : ''}
+                ${a.kind === 'inbox-schedule' && a.scheduleId ? `<button type="button" class="chip-btn" style="height:24px;padding:0 8px;font-size:11.5px" data-auto-adopt="${esc(a.scheduleId)}">转入 Things</button><button type="button" class="chip-btn" style="height:24px;padding:0 7px;font-size:11.5px" data-auto-remove="${esc(a.scheduleId)}">删除</button>` : ''}
+              </div>
+            </div>
+            <div class="auto-item-sub">
+              <span>${esc(a.preview)}</span>
+              ${a.nextRunAt && a.enabled ? `<span>· 下次 ${esc(fmtRunTimestamp(a.nextRunAt))}</span>` : ''}
+              ${a.lastRunAt ? `<span>· 上次 ${esc(fmtRunTimestamp(a.lastRunAt))}</span>` : ''}
+              ${a.spaceRef ? `<span>· 📁 ${esc(a.spaceRef.split('/').pop() || a.spaceRef)}</span>` : ''}
+            </div>
+            ${a.lastError ? `<div style="font-size:11.5px;color:var(--danger-fg)">上次失败：${esc(a.lastError)}</div>` : ''}
+            ${histOpen ? `<div class="run-history-list">${renderRunHistoryRows(a.runHistory || [], '暂无执行记录')}</div>` : ''}
+          </div>
+        `
+      })
+      .join('')
+
+    bindOpenRunSessionButtons(body)
+    body.querySelectorAll('[data-auto-run]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const sid = b.getAttribute('data-auto-run') || ''
+        const iid = b.getAttribute('data-auto-item') || ''
+        b.disabled = true
+        b.textContent = '运行中…'
+        try {
+          const res = await invoke('thingsMutate', { action: 'runScheduleNow', ...(sid ? { scheduleId: sid } : { id: iid }) })
+          if (res && res.ok) notify('已触发后台运行，结果将写入运行历史与收件箱', 'success')
+          else notify((res && res.error) || '立即运行失败', 'error')
+        } catch (err) {
+          notify(err.message || '立即运行失败', 'error')
+        }
+        await refreshAutomationsCenter()
+      })
+    })
+    body.querySelectorAll('[data-auto-hist]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const key = b.getAttribute('data-auto-hist') || ''
+        state.expandedAutoHistoryKey = state.expandedAutoHistoryKey === key ? '' : key
+        renderAutomationsCenter()
+      })
+    })
+    body.querySelectorAll('[data-auto-toggle]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const sid = b.getAttribute('data-auto-toggle')
+        const curEn = b.getAttribute('data-auto-enabled') === '1'
+        await invoke('thingsMutate', { action: 'toggleSchedule', scheduleId: sid, enabled: !curEn })
+        await refreshAutomationsCenter()
+      })
+    })
+    body.querySelectorAll('[data-auto-edit-item]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const iid = b.getAttribute('data-auto-edit-item')
+        const item = state.items.find((x) => x.id === iid)
+        closeAutomationsCenter()
+        if (item) openComposer(item)
+      })
+    })
+    body.querySelectorAll('[data-auto-adopt]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const sid = b.getAttribute('data-auto-adopt')
+        const res = await invoke('thingsMutate', { action: 'adoptScheduleToThings', scheduleId: sid })
+        if (res && res.ok) {
+          notify('已纳入 Things 管理，可像普通待办一样编辑与归类', 'success')
+          await refresh(false)
+          await refreshAutomationsCenter()
+        }
+      })
+    })
+    body.querySelectorAll('[data-auto-remove]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const sid = b.getAttribute('data-auto-remove')
+        await invoke('thingsMutate', { action: 'removeStandaloneSchedule', scheduleId: sid })
+        notify('已删除该定时计划', 'info')
+        await refresh(false)
+        await refreshAutomationsCenter()
+      })
+    })
+  }
+
+  async function handleOpenScheduleFromHost(scheduleId) {
+    await refresh(false)
+    if (scheduleId) {
+      const hit = (state.items || []).find((x) => x.scheduleId === scheduleId || (x.trigger && x.trigger.triggerScheduleId === scheduleId))
+      if (hit) {
+        closeAutomationsCenter()
+        openComposer(hit)
+        return
+      }
+    }
+    await openAutomationsCenter(scheduleId)
+  }
+
   function renderComposerExtras() {
     const grp = document.getElementById('pillSpaceGroup')
     const lbl = document.getElementById('fSpaceLabel')
@@ -3675,7 +4288,7 @@
     document.querySelectorAll('[data-assignee]').forEach((b) => {
       b.classList.toggle('active', b.getAttribute('data-assignee') === state.composerAssignee)
     })
-    document.getElementById('agentBox').style.display = state.composerAssignee === 'agent' ? 'flex' : 'none'
+    renderAgentScheduleUi()
 
     const activeSummary = []
     if (state.composerAssignee === 'agent') activeSummary.push('Prism 到点执行')
@@ -3847,6 +4460,10 @@
     state.composerTriggerOnce = tr ? tr.once !== false : true
     state.composerTriggerAgentFollow = tr ? tr.followUpAction === 'agent' : false
     state.composerAutoExpanded = state.composerAssignee === 'agent' || Boolean(state.composerTriggerKind)
+    state.composerAgentTab = 'settings'
+    state.composerScheduleMeta = null
+    state.composerRunHistory = []
+    state.composerRunBusy = false
     document.getElementById('btnTopNew').classList.add('active')
     document.getElementById('composer').style.display = 'flex'
     document.getElementById('fTitle').value = item ? item.title : ''
@@ -3855,7 +4472,8 @@
     autoResizeNotes()
     renderSubtasksEditor()
     document.getElementById('fAgentPrompt').value = item ? item.agentPrompt || '' : ''
-    document.getElementById('fRrule').value = item && /^(?:daily@|weekly:)/i.test(item.rrule || '') ? item.rrule : ''
+    const knownSelectRules = new Set(['daily@09:00', 'weekly:1,2,3,4,5@09:00', 'weekly:1@09:00', 'weekly:5@17:00', 'monthly:1@09:00', 'monthly:15@09:00', 'every:6h'])
+    document.getElementById('fRrule').value = item && knownSelectRules.has(item.rrule || '') ? item.rrule : ''
     document.getElementById('fTrigCondition').value = tr ? tr.condition || '' : ''
     document.getElementById('fTrigRelDir').value = tr ? tr.relDir || '' : ''
     document.getElementById('fTrigExts').value = tr && Array.isArray(tr.extensions) ? tr.extensions.join(', ') : ''
@@ -3872,6 +4490,7 @@
     renderPriorityControl()
     renderListControl()
     renderComposerExtras()
+    if (item && state.composerAssignee === 'agent') void loadComposerScheduleHistory()
     positionComposerNear(anchorRect)
     document.getElementById('fTitle').focus()
     render()
@@ -3908,7 +4527,7 @@
     const listId = state.composerListId || ''
     const agentPrompt = document.getElementById('fAgentPrompt').value.trim()
     const agentRrule = state.composerAssignee === 'agent' ? document.getElementById('fRrule').value || '' : ''
-    const rrule = state.composerRrule || agentRrule || ''
+    const rrule = agentRrule || state.composerRrule || ''
     const trigKind = state.composerTriggerKind || ''
     const triggerPayload = trigKind
       ? {
@@ -4023,6 +4642,64 @@
     document.getElementById('btnToggleAuto').addEventListener('click', () => {
       state.composerAutoExpanded = !state.composerAutoExpanded
       renderComposerExtras()
+    })
+    document.querySelectorAll('[data-agent-tab]').forEach((b) => {
+      b.addEventListener('click', () => {
+        state.composerAgentTab = b.getAttribute('data-agent-tab') === 'history' ? 'history' : 'settings'
+        renderAgentScheduleUi()
+        if (state.composerAgentTab === 'history') void loadComposerScheduleHistory()
+      })
+    })
+    document.getElementById('fRrule').addEventListener('change', () => {
+      renderAgentScheduleUi()
+    })
+    document.getElementById('btnAgentRunNow').addEventListener('click', async () => {
+      if (!state.editingId || state.composerRunBusy) return
+      state.composerRunBusy = true
+      renderAgentScheduleUi()
+      try {
+        const res = await invoke('thingsMutate', { action: 'runScheduleNow', id: state.editingId })
+        if (res && res.ok) {
+          notify('已触发立即运行，结果已写入运行历史与收件箱', 'success')
+          state.composerAgentTab = 'history'
+        } else {
+          notify((res && res.error) || '立即运行失败', 'error')
+        }
+      } catch (err) {
+        notify(err.message || '立即运行失败', 'error')
+      } finally {
+        state.composerRunBusy = false
+        await loadComposerScheduleHistory()
+      }
+    })
+    document.getElementById('btnAgentTogglePause').addEventListener('click', async () => {
+      if (!state.editingId || !state.composerScheduleMeta || !state.composerScheduleMeta.schedule) return
+      const nextEnabled = !state.composerScheduleMeta.schedule.enabled
+      await invoke('thingsMutate', { action: 'toggleSchedule', id: state.editingId, enabled: nextEnabled })
+      await loadComposerScheduleHistory()
+      notify(nextEnabled ? '已恢复定时运行' : '已暂停定时运行', 'info')
+    })
+    document.getElementById('btnOpenAutomations').addEventListener('click', () => {
+      if (state.automationsOpen) closeAutomationsCenter()
+      else void openAutomationsCenter('')
+    })
+    document.getElementById('btnAutoCenterClose').addEventListener('click', closeAutomationsCenter)
+    document.getElementById('btnAutoCenterRefresh').addEventListener('click', () => void refreshAutomationsCenter())
+    document.getElementById('btnAutoCenterNew').addEventListener('click', () => {
+      closeAutomationsCenter()
+      openComposer(null)
+      state.composerAssignee = 'agent'
+      state.composerAutoExpanded = true
+      renderComposerExtras()
+    })
+    document.querySelectorAll('[data-auto-filter]').forEach((b) => {
+      b.addEventListener('click', () => {
+        state.automationsFilter = b.getAttribute('data-auto-filter') || 'all'
+        renderAutomationsCenter()
+      })
+    })
+    document.getElementById('automationsOverlay').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) closeAutomationsCenter()
     })
     document.getElementById('btnClearDate').addEventListener('click', (e) => {
       e.stopPropagation()
@@ -4144,6 +4821,7 @@
       btn.addEventListener('click', () => {
         state.composerAssignee = btn.getAttribute('data-assignee') === 'agent' ? 'agent' : 'human'
         renderComposerExtras()
+        if (state.composerAssignee === 'agent' && state.editingId) void loadComposerScheduleHistory()
       })
     })
     document.getElementById('btnAskCopilot').addEventListener('click', () => {
@@ -4581,7 +5259,9 @@
       const tag = document.activeElement && document.activeElement.tagName
       const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
       if (e.key === 'Escape') {
-        if (state.capture.open) {
+        if (state.automationsOpen) {
+          closeAutomationsCenter()
+        } else if (state.capture.open) {
           closeCaptureReceipt()
         } else if (document.getElementById('columnsPopover').style.display !== 'none') {
           document.getElementById('columnsPopover').style.display = 'none'

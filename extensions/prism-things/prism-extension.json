@@ -1,9 +1,9 @@
 {
   "manifestVersion": 1,
   "name": "prism-things",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "displayName": "提醒事项 (Things)",
-  "description": "多栏时间地平线（含日期时间段/统一时段/扁平子任务/优先级/全量 RFC 5545 重复与完成顺延）+ 事件驱动哨兵 + 多模态捕获：主空间双向 Markdown/Bases/ICS 镜像、Apple 提醒与日历双向同步、CalDAV 与 Agent 协同。",
+  "description": "多栏时间地平线（日期段/时段/子任务/优先级/全量重复）+ 统一自动化中心（立即运行/历次记录/自然语言调度预览/收件箱计划统一管理/事件哨兵）+ 双向 Markdown/Bases/ICS/Apple/CalDAV 协同。",
   "author": "Prism Studio",
   "industry": [
     "个人效率",
@@ -130,7 +130,13 @@
               "heartbeatTrigger",
               "pauseTrigger",
               "resumeTrigger",
-              "savePrefs"
+              "savePrefs",
+              "listAutomations",
+              "runScheduleNow",
+              "scheduleHistory",
+              "toggleSchedule",
+              "removeStandaloneSchedule",
+              "adoptScheduleToThings"
             ],
             "description": "操作类型"
           },
@@ -254,6 +260,14 @@
           "evidence": {
             "type": "string",
             "description": "fireTrigger / heartbeatTrigger 附带的命中证据或巡检摘要"
+          },
+          "scheduleId": {
+            "type": "string",
+            "description": "独立收件箱定时计划 ID（供统一自动化视图操作）"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "toggleSchedule 启用或暂停状态"
           },
           "visibleColumns": {
             "type": "array",
